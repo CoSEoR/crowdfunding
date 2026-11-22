@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
-import { Compass, HeartHandshake, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Compass, HeartHandshake, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useHomeProjects } from '@/hooks/useProjects';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ProjectCard } from '@/components/ProjectCard';
 
 export function HomePage() {
   const { user } = useAuth();
+  const { data, isLoading } = useHomeProjects();
 
   return (
     <div className="space-y-10">
@@ -69,10 +72,49 @@ export function HomePage() {
         </Card>
       </section>
 
-      <section className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-        <Sparkles className="mx-auto mb-2 h-5 w-5" />
-        Блоки «Популярные проекты» и «Случайная подборка» появятся сразу после реализации Этапа 3 (Проекты и каталог).
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold tracking-tight">Популярные проекты</h2>
+          <Link
+            to="/projects?sort=popular"
+            className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            Все проекты <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">Загрузка проектов...</p>
+        ) : data?.popular.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {data.popular.map((p) => (
+              <ProjectCard key={p.id} project={p} />
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+            Пока нет опубликованных проектов. Создайте первый проект!
+          </p>
+        )}
       </section>
+
+      {data?.random && data.random.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold tracking-tight">Случайная подборка</h2>
+            <Link
+              to="/projects"
+              className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            >
+              Открыть каталог <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {data.random.map((p) => (
+              <ProjectCard key={p.id} project={p} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

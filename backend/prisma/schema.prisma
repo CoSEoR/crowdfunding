@@ -90,6 +90,7 @@ model User {
   warningsIssued             UserWarning[]                 @relation("WarningModerator")
   projectStatusChanges       ProjectStatusHistory[]
   mediaFiles                 MediaFile[]
+  projectDrafts              ProjectDraft[]
 
   @@map("users")
 }
@@ -436,6 +437,11 @@ model Achievement {
   code        String   @unique @db.VarChar(100)
   title       String   @unique @db.VarChar(150)
   description String   @db.Text
+  category    String   @default("general") @db.VarChar(80)
+  tier        Int      @default(1) @db.SmallInt
+  iconName    String   @default("Award") @map("icon_name") @db.VarChar(80)
+  colorKey    String   @default("emerald") @map("color_key") @db.VarChar(40)
+  sortOrder   Int      @default(0) @map("sort_order")
   iconPath    String?  @map("icon_path") @db.VarChar(500)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
 
@@ -599,4 +605,27 @@ model MediaFile {
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@map("media_files")
+}
+
+model ProjectDraft {
+  id               String   @id @default(uuid()) @db.Uuid
+  authorId         String   @map("author_id") @db.Uuid
+  title            String?  @db.VarChar(200)
+  shortDescription String?  @map("short_description") @db.VarChar(500)
+  description      String?  @db.Text
+  coverPath        String?  @map("cover_path") @db.VarChar(500)
+  goalAmount       Decimal? @map("goal_amount") @db.Decimal(12, 2)
+  deadline         String?  @db.VarChar(40)
+  commentsEnabled  Boolean  @default(true) @map("comments_enabled")
+  repliesEnabled   Boolean  @default(true) @map("replies_enabled")
+  images           Json     @default("[]")
+  stages           Json     @default("[]")
+  faq              Json     @default("[]")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([authorId, updatedAt])
+  @@map("project_drafts")
 }

@@ -11,6 +11,18 @@ import { AppError } from './lib/errors.js';
 import { loadCurrentUser } from './middleware/auth.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
+import { filesRouter } from './routes/files.js';
+import { projectsRouter } from './routes/projects.js';
+import { draftsRouter } from './routes/drafts.js';
+import { pledgesRouter } from './routes/pledges.js';
+import { rewardsRouter } from './routes/rewards.js';
+import { blogRouter } from './routes/blog.js';
+import { commentsRouter } from './routes/comments.js';
+import { socialRouter } from './routes/social.js';
+import { achievementsRouter } from './routes/achievements.js';
+import { notificationsRouter } from './routes/notifications.js';
+import { moderationRouter } from './routes/moderation.js';
+import { startFundingCron } from './jobs/fundingCron.js';
 
 const PgSession = connectPgSimple(session);
 const pgPool = new pg.Pool({
@@ -79,6 +91,17 @@ app.get('/api/health', async (_req: Request, res: Response) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/files', filesRouter);
+app.use('/api/projects', projectsRouter);
+app.use('/api/project-drafts', draftsRouter);
+app.use('/api', pledgesRouter);
+app.use('/api', rewardsRouter);
+app.use('/api', blogRouter);
+app.use('/api', commentsRouter);
+app.use('/api', socialRouter);
+app.use('/api/achievements', achievementsRouter);
+app.use('/api', notificationsRouter);
+app.use('/api', moderationRouter);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
@@ -100,6 +123,8 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     },
   });
 });
+
+startFundingCron();
 
 app.listen(PORT, () => {
   console.log(`Backend listening on http://localhost:${PORT}`);

@@ -3,6 +3,15 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useDeleteDraft } from '@/hooks/useProjects';
+import {
+  useMarkAllNotificationsRead,
+  useMarkNotificationRead,
+  useMyAchievements,
+  useNotifications,
+  useUpdateShowcase,
+} from '@/hooks/useNotificationsAndAchievements';
+import { AchievementGridCard } from '@/components/AchievementUI';
 import { apiFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,6 +54,12 @@ interface CabinetData {
     goalAmount: string;
     fundingStatus: string;
     publicationStatus: string;
+  }>;
+  myDrafts: Array<{
+    id: string;
+    title: string | null;
+    shortDescription: string | null;
+    updatedAt: string;
   }>;
   pledges: Array<{
     id: string;
@@ -98,9 +113,15 @@ export function CabinetPage() {
   const { user, isLoading: authLoading } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
-
   const initialTab = (searchParams.get('tab') as TabKey) || 'profile';
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+
+  const deleteDraftMutation = useDeleteDraft();
+  const achievementsQuery = useMyAchievements(Boolean(user) && activeTab === 'achievements');
+  const updateShowcaseMutation = useUpdateShowcase();
+  const notifQuery = useNotifications(Boolean(user));
+  const markReadMutation = useMarkNotificationRead();
+  const markAllReadMutation = useMarkAllNotificationsRead();
 
   useEffect(() => {
     const t = searchParams.get('tab') as TabKey | null;
@@ -326,45 +347,101 @@ export function CabinetPage() {
           )}
 
           {activeTab === 'my-projects' && (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle>Мои проекты</CardTitle>
-                  <CardDescription>Созданные вами проекты</CardDescription>
-                </div>
-                {!user.isBanned && (
-                  <Link to="/projects/new">
-                    <Button size="sm">Создать проект</Button>
-                  </Link>
-                )}
-              </CardHeader>
-              <CardContent>
-                {cabinetQuery.data?.myProjects.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">У вас пока нет проектов.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {cabinetQuery.data?.myProjects.map((p) => (
-                      <div key={p.id} className="flex items-center justify-between rounded-lg border p-3">
-                        <div>
-                          <Link to={`/projects/${p.slug}`} className="font-medium hover:underline">
-                            {p.title}
-                          </Link>
-                          <p className="text-xs text-muted-foreground">
-                            Собрано {p.collectedAmount} ₽ из {p.goalAmount} ₽
-                          </p>
-                        </div>
-                        <div className="flex gap-2">
-                          <Badge variant="outline">{p.fundingStatus}</Badge>
-                          {p.publicationStatus === 'blocked' && (
-                            <Badge variant="destructive">blocked</Badge>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+            <div className="space-y-6">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle>Мои проекты</CardTitle>
+                    <CardDescription>Опубликованные вами проекты</CardDescription>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                  {!user.isBanned && (
+                    <Link to="/projects/new">
+                      <Button size="sm">Создать проект</Button>
+                    </Link>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  {cabinetQuery.data?.myProjects.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">У вас пока нет опубликованных проектов.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {cabinetQuery.data?.myProjects.map((p) => (
+                        <div key={p.id} className="flex items-center justify-between rounded-lg border p-3">
+                          <div>
+                            <Link to={`/projects/${p.slug}`} className="font-medium hover:underline">
+                              {p.title}
+                            </Link>
+                            <p className="text-xs text-muted-foreground">
+                              Собрано {p.collectedAmount} ₽ из {p.goalAmount} ₽
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Badge variant="outline">{p.fundingStatus}</Badge>
+                            {p.publicationStatus === 'blocked' && (
+                              <Badge variant="destructive">blocked</Badge>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Черновики</CardTitle>
+                  <CardDescription>
+                    Незавершённые проекты, доступные только вам
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {!cabinetQuery.data?.myDrafts?.length ? (
+                    <p className="text-sm text-muted-foreground">Черновиков пока нет.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {cabinetQuery.data.myDrafts.map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                        >
+                          <Link
+                            to={`/projects/new?draft=${d.id}`}
+                            className="flex-1 hover:underline"
+                          >
+                            <div className="font-medium">
+                              {d.title || 'Черновик без названия'}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {d.shortDescription || 'Без краткого описания'} · Обновлён{' '}
+                              {new Date(d.updatedAt).toLocaleString('ru-RU')}
+                            </div>
+                          </Link>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={deleteDraftMutation.isPending}
+                            title="Удалить черновик"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Удалить черновик «${d.title || 'без названия'}»?`,
+                                )
+                              ) {
+                                deleteDraftMutation.mutate(d.id);
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           )}
 
           {activeTab === 'supported' && (
@@ -500,20 +577,99 @@ export function CabinetPage() {
               <CardHeader>
                 <CardTitle>Достижения</CardTitle>
                 <CardDescription>
-                  Автоматическая выдача и витрина достижений появятся на Этапе 7.
+                  Выберите до 2 полученных достижений для отображения возле имени в публичном профиле.
                 </CardDescription>
               </CardHeader>
+              <CardContent>
+                {achievementsQuery.isLoading ? (
+                  <p className="text-sm text-muted-foreground">Загрузка достижений...</p>
+                ) : (
+                  (() => {
+                    const list = achievementsQuery.data?.achievements ?? [];
+                    const showcaseIds = list.filter((a) => a.inShowcase).map((a) => a.id);
+                    return (
+                      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                        {list.map((ach) => (
+                          <AchievementGridCard
+                            key={ach.id}
+                            title={ach.title}
+                            description={ach.description}
+                            iconName={ach.iconName}
+                            colorKey={ach.colorKey}
+                            tier={ach.tier}
+                            awarded={ach.awarded}
+                            awardedAt={ach.awardedAt}
+                            progressPercent={ach.progressPercent}
+                            showProgress
+                            isCabinet
+                            inShowcase={ach.inShowcase}
+                            canSelectShowcase={showcaseIds.length < 2}
+                            onToggleShowcase={() => {
+                              const nextIds = ach.inShowcase
+                                ? showcaseIds.filter((id) => id !== ach.id)
+                                : [...showcaseIds, ach.id].slice(0, 2);
+                              updateShowcaseMutation.mutate(nextIds);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })()
+                )}
+              </CardContent>
             </Card>
           )}
 
           {activeTab === 'notifications' && (
             <Card>
-              <CardHeader>
-                <CardTitle>Уведомления</CardTitle>
-                <CardDescription>
-                  Лента уведомлений и отметка о прочтении появятся на Этапе 7.
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Уведомления</CardTitle>
+                  <CardDescription>
+                    Непрочитанных: {notifQuery.data?.unreadCount ?? 0}
+                  </CardDescription>
+                </div>
+                {(notifQuery.data?.unreadCount ?? 0) > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => markAllReadMutation.mutate()}
+                    disabled={markAllReadMutation.isPending}
+                  >
+                    Отметить все прочитанными
+                  </Button>
+                )}
               </CardHeader>
+              <CardContent className="space-y-2">
+                {!notifQuery.data?.notifications.length ? (
+                  <p className="text-sm text-muted-foreground">Уведомлений пока нет.</p>
+                ) : (
+                  notifQuery.data.notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`flex items-start justify-between gap-3 rounded-lg border p-3 text-sm ${
+                        n.isRead ? 'text-muted-foreground' : 'bg-accent/40 font-medium'
+                      }`}
+                    >
+                      <div>
+                        <p>{n.message}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {new Date(n.createdAt).toLocaleString('ru-RU')}
+                        </p>
+                      </div>
+                      {!n.isRead && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => markReadMutation.mutate(n.id)}
+                        >
+                          Прочитано
+                        </Button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </CardContent>
             </Card>
           )}
         </>

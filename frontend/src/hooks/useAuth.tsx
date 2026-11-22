@@ -34,7 +34,8 @@ export function useAuth() {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      queryClient.setQueryData(['auth', 'me'], { user: data.user });
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
   });
@@ -50,7 +51,8 @@ export function useAuth() {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      queryClient.setQueryData(['auth', 'me'], { user: data.user });
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
   });

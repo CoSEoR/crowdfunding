@@ -36,6 +36,7 @@ usersRouter.get(
     const [
       profile,
       myProjects,
+      myDrafts,
       pledges,
       rewardOrders,
       followedProjects,
@@ -60,6 +61,10 @@ usersRouter.get(
       prisma.project.findMany({
         where: { authorId: userId },
         orderBy: { createdAt: 'desc' },
+      }),
+      prisma.projectDraft.findMany({
+        where: { authorId: userId },
+        orderBy: { updatedAt: 'desc' },
       }),
       prisma.pledge.findMany({
         where: { userId },
@@ -159,6 +164,7 @@ usersRouter.get(
     res.json({
       profile,
       myProjects,
+      myDrafts,
       pledges,
       rewardOrders,
       followedProjects: followedProjects.map((f) => f.project),
@@ -289,7 +295,7 @@ usersRouter.get(
         },
         achievements: {
           include: { achievement: true },
-          orderBy: { awardedAt: 'desc' },
+          orderBy: { achievement: { sortOrder: 'asc' } },
         },
         showcase: {
           include: { achievement: true },
