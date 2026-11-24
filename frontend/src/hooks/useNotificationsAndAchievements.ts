@@ -27,6 +27,7 @@ export interface NotificationItem {
   message: string;
   isRead: boolean;
   createdAt: string;
+  link?: string | null;
 }
 
 export function useMyAchievements(enabled = true) {

@@ -15,6 +15,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ReportButton } from '@/components/ReportButton';
+import { FieldLabelWithCounter } from '@/components/ui/char-counter';
+
+const COMMENT_MAX_LENGTH = 4000;
 
 interface CommentNode extends CommentItem {
   children: CommentNode[];
@@ -73,6 +76,10 @@ export function CommentsSection({
     setErrMsg(null);
     const content = parentId ? replyContent : newContent;
     if (!content.trim()) return;
+    if (content.trim().length > COMMENT_MAX_LENGTH) {
+      setErrMsg(`Комментарий не должен превышать ${COMMENT_MAX_LENGTH} символов`);
+      return;
+    }
 
     try {
       await createMutation.mutateAsync({ content, parentId });
@@ -118,12 +125,22 @@ export function CommentsSection({
 
         {isEditing ? (
           <div className="mt-2 space-y-2">
+            <FieldLabelWithCounter
+              label="Редактирование комментария"
+              currentLength={editContent.length}
+              maxLength={COMMENT_MAX_LENGTH}
+            />
             <Textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} />
             <div className="flex gap-2">
               <Button
                 size="sm"
                 disabled={updateMutation.isPending}
                 onClick={async () => {
+                  setErrMsg(null);
+                  if (editContent.trim().length > COMMENT_MAX_LENGTH) {
+                    setErrMsg(`Комментарий не должен превышать ${COMMENT_MAX_LENGTH} символов`);
+                    return;
+                  }
                   try {
                     await updateMutation.mutateAsync({ id: node.id, content: editContent });
                     setEditingId(null);
@@ -189,6 +206,11 @@ export function CommentsSection({
 
         {isReplying && (
           <form onSubmit={(e) => handleCreate(e, node.id)} className="mt-3 space-y-2">
+            <FieldLabelWithCounter
+              label="Ответ на комментарий"
+              currentLength={replyContent.length}
+              maxLength={COMMENT_MAX_LENGTH}
+            />
             <Textarea
               placeholder="Ваш ответ..."
               value={replyContent}
@@ -234,6 +256,11 @@ export function CommentsSection({
           </p>
         ) : user && !user.isBanned ? (
           <form onSubmit={(e) => handleCreate(e, null)} className="space-y-2">
+            <FieldLabelWithCounter
+              label="Ваш комментарий"
+              currentLength={newContent.length}
+              maxLength={COMMENT_MAX_LENGTH}
+            />
             <Textarea
               placeholder="Написать комментарий..."
               value={newContent}

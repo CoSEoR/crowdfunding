@@ -21,7 +21,7 @@ import { Badge } from '@/components/ui/badge';
 
 export function ModerationPage() {
   const { user, isLoading: authLoading } = useAuth();
-  const [tab, setTab] = useState<'queue' | 'actions' | 'admin'>('queue');
+  const [tab, setTab] = useState<'queue' | 'actions' | 'users'>('queue');
   const [statusFilter, setStatusFilter] = useState<'active' | 'resolved' | 'all'>('active');
   const [userSearch, setUserSearch] = useState('');
   const [errMsg, setErrMsg] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function ModerationPage() {
 
   const queueQuery = useModerationQueue(statusFilter, isStaff && tab === 'queue');
   const actionsQuery = useModerationActions(isStaff && tab === 'actions');
-  const adminUsersQuery = useAdminUsers(userSearch, isAdmin && tab === 'admin');
+  const usersQuery = useAdminUsers(userSearch, isStaff && tab === 'users');
 
   const updateStatusMutation = useUpdateTargetReportStatus();
   const blockProjectMutation = useBlockProject();
@@ -85,15 +85,13 @@ export function ModerationPage() {
         >
           Журнал действий
         </Button>
-        {isAdmin && (
-          <Button
-            size="sm"
-            variant={tab === 'admin' ? 'default' : 'ghost'}
-            onClick={() => setTab('admin')}
-          >
-            Управление ролями (Админ)
-          </Button>
-        )}
+        <Button
+          size="sm"
+          variant={tab === 'users' ? 'default' : 'ghost'}
+          onClick={() => setTab('users')}
+        >
+          Пользователи и роли
+        </Button>
       </div>
 
       {errMsg && (
@@ -107,7 +105,7 @@ export function ModerationPage() {
               <Button
                 key={f}
                 size="sm"
-                variant={statusFilter === f ? 'secondary' : 'outline'}
+                variant={statusFilter === f ? 'default' : 'outline'}
                 onClick={() => setStatusFilter(f)}
               >
                 {f === 'active' ? 'Активные' : f === 'resolved' ? 'Рассмотренные' : 'Все'}
@@ -130,7 +128,7 @@ export function ModerationPage() {
                 <Card key={`${item.targetType}:${item.targetId}`}>
                   <CardHeader>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline">
                           {item.targetType === 'project'
                             ? 'Проект'
@@ -138,7 +136,10 @@ export function ModerationPage() {
                               ? 'Пользователь'
                               : 'Комментарий'}
                         </Badge>
-                        <Badge variant="destructive">
+                        <Badge
+                          variant="outline"
+                          className="border-destructive text-destructive"
+                        >
                           Жалобщиков: {item.uniqueReportersCount}
                         </Badge>
                         {item.statuses.map((s) => (
@@ -159,13 +160,20 @@ export function ModerationPage() {
                       )}
                       {item.targetType === 'user' && t && (
                         <Link to={`/users/${t.username}`} className="underline">
-                          {t.displayName || t.username} (@{t.username}){' '}
-                          {t.isBanned ? '· ЗАБЛОКИРОВАН' : ''}
+                          {t.displayName || t.username} (@{t.username})
+                          {t.isBanned ? ' · ЗАБЛОКИРОВАН' : ''}
                         </Link>
                       )}
                       {item.targetType === 'comment' && t && (
                         <span>
-                          Комментарий от @{t.author?.username} в «{t.project?.title}»
+                          Комментарий от{' '}
+                          <Link to={`/users/${t.author?.username}`} className="underline">
+                            @{t.author?.username}
+                          </Link>{' '}
+                          в{' '}
+                          <Link to={`/projects/${t.project?.slug}`} className="underline">
+                            «{t.project?.title}»
+                          </Link>
                           {t.isHidden ? ' · СКРЫТ' : ''}
                         </span>
                       )}
@@ -183,7 +191,13 @@ export function ModerationPage() {
                       </div>
                       {item.reports.map((r) => (
                         <div key={r.id} className="rounded border p-2 text-xs">
-                          <span className="font-medium">@{r.reporter.username}:</span> {r.reason}{' '}
+                          <Link
+                            to={`/users/${r.reporter.username}`}
+                            className="font-medium underline"
+                          >
+                            @{r.reporter.username}
+                          </Link>
+                          : {r.reason}{' '}
                           <span className="text-muted-foreground">({r.status})</span>
                         </div>
                       ))}
@@ -224,7 +238,8 @@ export function ModerationPage() {
                       {item.targetType === 'project' && (
                         <Button
                           size="sm"
-                          variant="destructive"
+                          variant="outline"
+                          className="border-destructive text-destructive hover:bg-destructive/10"
                           onClick={() => {
                             const reason = promptReason('Причина блокировки проекта:');
                             if (reason) {
@@ -256,7 +271,8 @@ export function ModerationPage() {
                           </Button>
                           <Button
                             size="sm"
-                            variant="destructive"
+                            variant="outline"
+                            className="border-destructive text-destructive hover:bg-destructive/10"
                             onClick={() => {
                               const reason = promptReason('Причина блокировки пользователя:');
                               if (reason) {
@@ -274,7 +290,8 @@ export function ModerationPage() {
                       {item.targetType === 'comment' && (
                         <Button
                           size="sm"
-                          variant="destructive"
+                          variant="outline"
+                          className="border-destructive text-destructive hover:bg-destructive/10"
                           onClick={() => {
                             const reason = promptReason('Причина скрытия комментария:');
                             if (reason) {
@@ -312,7 +329,12 @@ export function ModerationPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge variant="outline">{a.actionType}</Badge>
-                      <span className="font-medium">@{a.moderator.username}</span>
+                      <Link
+                        to={`/users/${a.moderator.username}`}
+                        className="font-medium underline"
+                      >
+                        @{a.moderator.username}
+                      </Link>
                     </div>
                     <span className="text-xs text-muted-foreground">
                       {new Date(a.createdAt).toLocaleString('ru-RU')}
@@ -320,10 +342,20 @@ export function ModerationPage() {
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">Причина: {a.reason}</p>
                   {a.project && (
-                    <p className="mt-1 text-xs">Проект: {a.project.title}</p>
+                    <p className="mt-1 text-xs">
+                      Проект:{' '}
+                      <Link to={`/projects/${a.project.slug}`} className="underline">
+                        {a.project.title}
+                      </Link>
+                    </p>
                   )}
                   {a.targetUser && (
-                    <p className="mt-1 text-xs">Пользователь: @{a.targetUser.username}</p>
+                    <p className="mt-1 text-xs">
+                      Пользователь:{' '}
+                      <Link to={`/users/${a.targetUser.username}`} className="underline">
+                        @{a.targetUser.username}
+                      </Link>
+                    </p>
                   )}
                 </div>
               ))
@@ -332,11 +364,13 @@ export function ModerationPage() {
         </Card>
       )}
 
-      {tab === 'admin' && isAdmin && (
+      {tab === 'users' && (
         <Card>
           <CardHeader>
-            <CardTitle>Управление пользователями и ролями</CardTitle>
-            <CardDescription>Назначение и снятие роли модератора</CardDescription>
+            <CardTitle>Пользователи и роли</CardTitle>
+            <CardDescription>
+              Поиск пользователей, выдача предупреждений, блокировка и управление ролью модератора
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Input
@@ -345,19 +379,22 @@ export function ModerationPage() {
               onChange={(e) => setUserSearch(e.target.value)}
             />
             <div className="space-y-2">
-              {adminUsersQuery.data?.users.map((u) => {
+              {usersQuery.data?.users.map((u) => {
                 const hasMod = u.roles.includes('moderator');
                 const hasAdmin = u.roles.includes('admin');
+                const isTargetStaff = hasMod || hasAdmin;
                 return (
                   <div
                     key={u.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm"
                   >
                     <div>
-                      <div className="font-medium">
-                        {u.displayName || u.username} (@{u.username})
+                      <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                        <Link to={`/users/${u.username}`} className="underline">
+                          {u.displayName || u.username} (@{u.username})
+                        </Link>
                         {u.isBanned && (
-                          <Badge variant="destructive" className="ml-2">
+                          <Badge variant="outline" className="border-destructive text-destructive">
                             Заблокирован
                           </Badge>
                         )}
@@ -367,7 +404,7 @@ export function ModerationPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {!hasAdmin && (
+                      {isAdmin && !hasAdmin && (
                         <Button
                           size="sm"
                           variant={hasMod ? 'outline' : 'default'}
@@ -398,6 +435,23 @@ export function ModerationPage() {
                       >
                         Предупредить
                       </Button>
+                      {!u.isBanned && !isTargetStaff && u.id !== user.id && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-destructive text-destructive hover:bg-destructive/10"
+                          onClick={() => {
+                            const reason = promptReason('Причина блокировки пользователя:');
+                            if (reason) {
+                              runAction(() =>
+                                banUserMutation.mutateAsync({ id: u.id, reason }),
+                              );
+                            }
+                          }}
+                        >
+                          Заблокировать
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );

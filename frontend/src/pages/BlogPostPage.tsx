@@ -15,6 +15,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { CommentsSection } from '@/components/CommentsSection';
+import { FieldLabelWithCounter } from '@/components/ui/char-counter';
+
+const POST_TITLE_MAX_LENGTH = 250;
 
 export function BlogPostPage() {
   const { slug, postSlug } = useParams<{ slug: string; postSlug: string }>();
@@ -26,6 +29,7 @@ export function BlogPostPage() {
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editContent, setEditContent] = useState('');
+  const [editErr, setEditErr] = useState<string | null>(null);
 
   if (isLoading) {
     return <div className="py-12 text-center text-muted-foreground">Загрузка публикации...</div>;
@@ -83,20 +87,41 @@ export function BlogPostPage() {
         <CardContent className="space-y-4">
           {editing ? (
             <div className="space-y-3">
-              <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+              <div className="space-y-1.5">
+                <FieldLabelWithCounter
+                  label="Заголовок публикации"
+                  currentLength={editTitle.length}
+                  maxLength={POST_TITLE_MAX_LENGTH}
+                />
+                <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+              </div>
               <div data-color-mode="light">
                 <MDEditor value={editContent} onChange={(val) => setEditContent(val ?? '')} height={280} />
               </div>
+              {editErr && <p className="text-xs text-destructive">{editErr}</p>}
               <div className="flex gap-2">
                 <Button
                   size="sm"
                   disabled={updateMutation.isPending}
                   onClick={async () => {
-                    await updateMutation.mutateAsync({
-                      postId: post.id,
-                      payload: { title: editTitle, content: editContent },
-                    });
-                    setEditing(false);
+                    setEditErr(null);
+                    if (editTitle.trim().length < 2) {
+                      setEditErr('Заголовок публикации должен содержать минимум 2 символа');
+                      return;
+                    }
+                    if (editTitle.trim().length > POST_TITLE_MAX_LENGTH) {
+                      setEditErr(`Заголовок публикации не должен превышать ${POST_TITLE_MAX_LENGTH} символов`);
+                      return;
+                    }
+                    try {
+                      await updateMutation.mutateAsync({
+                        postId: post.id,
+                        payload: { title: editTitle, content: editContent },
+                      });
+                      setEditing(false);
+                    } catch (err) {
+                      setEditErr(err instanceof ApiError ? err.message : 'Не удалось сохранить публикацию');
+                    }
                   }}
                 >
                   Сохранить

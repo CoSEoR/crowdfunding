@@ -10,14 +10,23 @@ import { checkAndAwardAchievementsForUser } from '../services/achievements.js';
 export const blogRouter = Router();
 
 const createPostSchema = z.object({
-  title: z.string().trim().min(2, 'Минимум 2 символа').max(250),
-  content: z.string().trim().min(5, 'Добавьте текст публикации'),
+  title: z
+    .string()
+    .trim()
+    .min(2, 'Заголовок публикации должен содержать минимум 2 символа')
+    .max(250, 'Заголовок публикации не должен превышать 250 символов'),
+  content: z.string().trim().min(5, 'Добавьте текст публикации (минимум 5 символов)'),
   isPinned: z.boolean().optional().default(false),
 });
 
 const updatePostSchema = z.object({
-  title: z.string().trim().min(2).max(250).optional(),
-  content: z.string().trim().min(5).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(2, 'Заголовок публикации должен содержать минимум 2 символа')
+    .max(250, 'Заголовок публикации не должен превышать 250 символов')
+    .optional(),
+  content: z.string().trim().min(5, 'Добавьте текст публикации (минимум 5 символов)').optional(),
 });
 
 async function checkBlockedProjectViewAccess(projectId: string, authorId: string, viewer: Express.Request['currentUser']) {
@@ -66,7 +75,22 @@ blogRouter.get(
       orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
     });
 
-    res.json({ project, posts });
+    let likedSet = new Set<string>();
+    if (req.currentUser && posts.length > 0) {
+      const likes = await prisma.blogPostLike.findMany({
+        where: {
+          userId: req.currentUser.id,
+          blogPostId: { in: posts.map((p) => p.id) },
+        },
+        select: { blogPostId: true },
+      });
+      likedSet = new Set(likes.map((l) => l.blogPostId));
+    }
+
+    res.json({
+      project,
+      posts: posts.map((p) => ({ ...p, isLiked: likedSet.has(p.id) })),
+    });
   }),
 );
 
@@ -121,7 +145,8 @@ blogRouter.post(
     const projectId = String(req.params.projectId);
     const parsed = createPostSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные данные публикации', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные публикации';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const project = await prisma.project.findUnique({ where: { id: projectId } });
@@ -177,7 +202,8 @@ blogRouter.patch(
     const postId = String(req.params.postId);
     const parsed = updatePostSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные данные публикации', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные публикации';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const post = await prisma.blogPost.findUnique({

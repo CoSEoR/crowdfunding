@@ -40,8 +40,68 @@ notificationsRouter.get(
         : Promise.resolve([{ cnt: BigInt(0) }]),
     ]);
 
+    const projectIds = items.filter((n) => n.entityType === 'project').map((n) => n.entityId);
+    const blogPostIds = items.filter((n) => n.entityType === 'blog_post').map((n) => n.entityId);
+    const commentIds = items.filter((n) => n.entityType === 'comment').map((n) => n.entityId);
+
+    const [projects, blogPosts, comments] = await Promise.all([
+      projectIds.length
+        ? prisma.project.findMany({
+            where: { id: { in: projectIds } },
+            select: { id: true, slug: true },
+          })
+        : Promise.resolve([]),
+      blogPostIds.length
+        ? prisma.blogPost.findMany({
+            where: { id: { in: blogPostIds } },
+            select: { id: true, slug: true, project: { select: { slug: true } } },
+          })
+        : Promise.resolve([]),
+      commentIds.length
+        ? prisma.comment.findMany({
+            where: { id: { in: commentIds } },
+            select: {
+              id: true,
+              project: { select: { slug: true } },
+              blogPost: { select: { slug: true } },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const projectSlugMap = new Map(projects.map((p) => [p.id, p.slug]));
+    const postLinkMap = new Map(
+      blogPosts.map((p) => [p.id, `/projects/${p.project.slug}/blog/${p.slug}`]),
+    );
+    const commentLinkMap = new Map(
+      comments.map((c) => [
+        c.id,
+        c.blogPost
+          ? `/projects/${c.project.slug}/blog/${c.blogPost.slug}`
+          : `/projects/${c.project.slug}`,
+      ]),
+    );
+
+    const enriched = items.map((n) => {
+      let link: string | null = null;
+      if (n.type === 'achievement_awarded' || n.entityType === 'achievement') {
+        link = '/cabinet?tab=achievements';
+      } else if (n.type === 'user_warning' || n.type === 'account_banned') {
+        link = '/cabinet?tab=notifications';
+      } else if (n.entityType === 'project') {
+        const slug = projectSlugMap.get(n.entityId);
+        if (slug) link = `/projects/${slug}`;
+      } else if (n.entityType === 'blog_post') {
+        link = postLinkMap.get(n.entityId) ?? null;
+      } else if (n.entityType === 'comment') {
+        link = commentLinkMap.get(n.entityId) ?? null;
+      }
+
+      return { ...n, link };
+    });
+
     res.json({
-      notifications: items,
+      notifications: enriched,
       unreadCount,
       moderationTargetsCount: Number(activeReportTargets[0]?.cnt ?? 0),
     });

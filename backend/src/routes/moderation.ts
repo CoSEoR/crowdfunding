@@ -460,10 +460,10 @@ moderationRouter.get(
   }),
 );
 
-// Admin: list users & manage moderator roles
+// Staff (moderators & admins): list users
 moderationRouter.get(
   '/admin/users',
-  requireRole('admin'),
+  requireRole('moderator', 'admin'),
   asyncHandler(async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const users = await prisma.user.findMany({

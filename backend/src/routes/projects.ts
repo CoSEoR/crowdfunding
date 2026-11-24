@@ -12,14 +12,26 @@ import {
 
 export const projectsRouter = Router();
 
+const galleryItemSchema = z.union([
+  z.string().trim().max(500).transform((filePath) => ({ filePath, mediaType: 'image' as const })),
+  z.object({
+    filePath: z.string().trim().min(1).max(500),
+    mediaType: z.enum(['image', 'video']).default('image'),
+  }),
+]);
+
 const createProjectSchema = z.object({
-  title: z.string().trim().min(3, 'Минимум 3 символа').max(200, 'Максимум 200 символов'),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Название проекта должно содержать минимум 3 символа')
+    .max(200, 'Название проекта не должно превышать 200 символов'),
   shortDescription: z
     .string()
     .trim()
-    .min(10, 'Минимум 10 символов')
-    .max(500, 'Максимум 500 символов'),
-  description: z.string().trim().min(10, 'Добавьте описание проекта'),
+    .min(10, 'Краткое описание должно содержать минимум 10 символов')
+    .max(500, 'Краткое описание не должно превышать 500 символов'),
+  description: z.string().trim().min(10, 'Добавьте описание проекта (минимум 10 символов)'),
   coverPath: z.string().trim().max(500).nullable().optional(),
   goalAmount: z
     .number()
@@ -28,12 +40,21 @@ const createProjectSchema = z.object({
   deadline: z.string().datetime({ message: 'Некорректная дата завершения' }),
   commentsEnabled: z.boolean().optional().default(true),
   repliesEnabled: z.boolean().optional().default(true),
-  images: z.array(z.string().trim().max(500)).max(20).optional().default([]),
+  images: z.array(galleryItemSchema).max(20).optional().default([]),
   stages: z
     .array(
       z.object({
-        title: z.string().trim().min(1).max(200),
-        description: z.string().trim().max(2000).nullable().optional(),
+        title: z
+          .string()
+          .trim()
+          .min(1, 'Укажите заголовок этапа')
+          .max(200, 'Заголовок этапа не должен превышать 200 символов'),
+        description: z
+          .string()
+          .trim()
+          .max(2000, 'Описание этапа не должно превышать 2000 символов')
+          .nullable()
+          .optional(),
       }),
     )
     .max(30)
@@ -42,8 +63,16 @@ const createProjectSchema = z.object({
   faq: z
     .array(
       z.object({
-        question: z.string().trim().min(1).max(1000),
-        answer: z.string().trim().min(1).max(4000),
+        question: z
+          .string()
+          .trim()
+          .min(1, 'Укажите вопрос')
+          .max(1000, 'Вопрос не должен превышать 1000 символов'),
+        answer: z
+          .string()
+          .trim()
+          .min(1, 'Укажите ответ')
+          .max(4000, 'Ответ не должен превышать 4000 символов'),
       }),
     )
     .max(30)
@@ -53,21 +82,40 @@ const createProjectSchema = z.object({
 });
 
 const updateProjectSchema = z.object({
-  title: z.string().trim().min(3).max(200).optional(),
-  shortDescription: z.string().trim().min(10).max(500).optional(),
-  description: z.string().trim().min(10).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Название проекта должно содержать минимум 3 символа')
+    .max(200, 'Название проекта не должно превышать 200 символов')
+    .optional(),
+  shortDescription: z
+    .string()
+    .trim()
+    .min(10, 'Краткое описание должно содержать минимум 10 символов')
+    .max(500, 'Краткое описание не должно превышать 500 символов')
+    .optional(),
+  description: z.string().trim().min(10, 'Добавьте описание проекта (минимум 10 символов)').optional(),
   coverPath: z.string().trim().max(500).nullable().optional(),
   commentsEnabled: z.boolean().optional(),
   repliesEnabled: z.boolean().optional(),
-  images: z.array(z.string().trim().max(500)).max(20).optional(),
+  images: z.array(galleryItemSchema).max(20).optional(),
 });
 
 const stagesPayloadSchema = z.object({
   stages: z
     .array(
       z.object({
-        title: z.string().trim().min(1, 'Укажите заголовок этапа').max(200),
-        description: z.string().trim().max(2000).nullable().optional(),
+        title: z
+          .string()
+          .trim()
+          .min(1, 'Укажите заголовок этапа')
+          .max(200, 'Заголовок этапа не должен превышать 200 символов'),
+        description: z
+          .string()
+          .trim()
+          .max(2000, 'Описание этапа не должно превышать 2000 символов')
+          .nullable()
+          .optional(),
       }),
     )
     .max(30),
@@ -77,8 +125,16 @@ const faqPayloadSchema = z.object({
   faq: z
     .array(
       z.object({
-        question: z.string().trim().min(1, 'Укажите вопрос').max(1000),
-        answer: z.string().trim().min(1, 'Укажите ответ').max(4000),
+        question: z
+          .string()
+          .trim()
+          .min(1, 'Укажите вопрос')
+          .max(1000, 'Вопрос не должен превышать 1000 символов'),
+        answer: z
+          .string()
+          .trim()
+          .min(1, 'Укажите ответ')
+          .max(4000, 'Ответ не должен превышать 4000 символов'),
       }),
     )
     .max(30),
@@ -132,6 +188,7 @@ projectsRouter.get(
         fundingStatus: string;
         authorUsername: string;
         authorDisplayName: string | null;
+        authorAvatarPath: string | null;
       }>
     >(Prisma.sql`
       SELECT
@@ -146,7 +203,8 @@ projectsRouter.get(
         p.deadline,
         p.funding_status::text AS "fundingStatus",
         u.username AS "authorUsername",
-        u.display_name AS "authorDisplayName"
+        u.display_name AS "authorDisplayName",
+        u.avatar_path AS "authorAvatarPath"
       FROM projects p
       JOIN users u ON u.id = p.author_id
       WHERE p.publication_status = 'published'
@@ -171,6 +229,7 @@ projectsRouter.get(
         author: {
           username: r.authorUsername,
           displayName: r.authorDisplayName,
+          avatarPath: r.authorAvatarPath,
         },
       })),
     });
@@ -399,7 +458,8 @@ projectsRouter.post(
   asyncHandler(async (req, res) => {
     const parsed = createProjectSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные данные проекта', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные проекта';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const data = parsed.data;
@@ -423,7 +483,11 @@ projectsRouter.post(
           commentsEnabled: data.commentsEnabled,
           repliesEnabled: data.repliesEnabled,
           images: {
-            create: data.images.map((filePath, idx) => ({ filePath, position: idx })),
+            create: data.images.map((item, idx) => ({
+              filePath: item.filePath,
+              mediaType: item.mediaType,
+              position: idx,
+            })),
           },
           stages: {
             create: data.stages.map((s, idx) => ({
@@ -602,7 +666,8 @@ projectsRouter.patch(
     const id = String(req.params.id);
     const parsed = updateProjectSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные данные', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные проекта';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const project = await prisma.project.findUnique({ where: { id } });
@@ -626,7 +691,12 @@ projectsRouter.patch(
         await tx.projectImage.deleteMany({ where: { projectId: id } });
         if (images.length > 0) {
           await tx.projectImage.createMany({
-            data: images.map((filePath, idx) => ({ projectId: id, filePath, position: idx })),
+            data: images.map((item, idx) => ({
+              projectId: id,
+              filePath: item.filePath,
+              mediaType: item.mediaType,
+              position: idx,
+            })),
           });
         }
       }
@@ -666,7 +736,8 @@ projectsRouter.put(
     const id = String(req.params.id);
     const parsed = stagesPayloadSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные этапы', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные этапов';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const project = await prisma.project.findUnique({ where: { id } });
@@ -707,7 +778,8 @@ projectsRouter.put(
     const id = String(req.params.id);
     const parsed = faqPayloadSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректный FAQ', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные FAQ';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const project = await prisma.project.findUnique({ where: { id } });

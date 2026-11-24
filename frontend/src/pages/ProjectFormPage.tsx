@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import MDEditor from '@uiw/react-md-editor';
-import { ArrowDown, ArrowUp, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Play, Plus, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { getThumbUrl } from '@/lib/utils';
 import {
   uploadImageFile,
   useCreateProject,
@@ -16,6 +17,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { FieldLabelWithCounter } from '@/components/ui/char-counter';
+import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
+
+const PROJECT_TITLE_MAX = 200;
+const SHORT_DESC_MAX = 500;
+const STAGE_TITLE_MAX = 200;
+const STAGE_DESC_MAX = 2000;
+const FAQ_QUESTION_MAX = 1000;
+const FAQ_ANSWER_MAX = 4000;
 
 function defaultDeadlineValue() {
   const d = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
@@ -46,7 +56,8 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [goalAmount, setGoalAmount] = useState('50000');
   const [deadline, setDeadline] = useState(defaultDeadlineValue);
   const [coverPath, setCoverPath] = useState<string | null>(null);
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<Array<{ filePath: string; mediaType: 'image' | 'video' }>>([]);
+  const [videoUrlInput, setVideoUrlInput] = useState('');
   const [commentsEnabled, setCommentsEnabled] = useState(true);
   const [repliesEnabled, setRepliesEnabled] = useState(true);
   const [stages, setStages] = useState<Array<{ title: string; description: string }>>([]);
@@ -92,7 +103,15 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
       setGoalAmount(d.goalAmount ? String(d.goalAmount) : '50000');
       setDeadline(d.deadline || defaultDeadlineValue());
       setCoverPath(d.coverPath);
-      setImages(Array.isArray(d.images) ? d.images : []);
+      setImages(
+        Array.isArray(d.images)
+          ? d.images.map((item) =>
+              typeof item === 'string'
+                ? { filePath: item, mediaType: 'image' as const }
+                : { filePath: item.filePath, mediaType: item.mediaType ?? 'image' },
+            )
+          : [],
+      );
       setCommentsEnabled(d.commentsEnabled);
       setRepliesEnabled(d.repliesEnabled);
       setStages(
@@ -118,7 +137,12 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
       setGoalAmount(String(project.goalAmount));
       setDeadline(new Date(project.deadline).toISOString().slice(0, 16));
       setCoverPath(project.coverPath);
-      setImages(project.images.map((i) => i.filePath));
+      setImages(
+        project.images.map((i) => ({
+          filePath: i.filePath,
+          mediaType: i.mediaType ?? 'image',
+        })),
+      );
       setCommentsEnabled(project.commentsEnabled);
       setRepliesEnabled(project.repliesEnabled);
       setStages(
@@ -244,6 +268,50 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
     setErrorMsg(null);
     setStatusMsg(null);
 
+    if (title.trim().length < 3) {
+      setErrorMsg('Название проекта должно содержать минимум 3 символа');
+      return;
+    }
+    if (title.trim().length > PROJECT_TITLE_MAX) {
+      setErrorMsg(`Название проекта не должно превышать ${PROJECT_TITLE_MAX} символов`);
+      return;
+    }
+    if (shortDescription.trim().length < 10) {
+      setErrorMsg('Краткое описание должно содержать минимум 10 символов');
+      return;
+    }
+    if (shortDescription.trim().length > SHORT_DESC_MAX) {
+      setErrorMsg(`Краткое описание не должно превышать ${SHORT_DESC_MAX} символов`);
+      return;
+    }
+    for (let i = 0; i < stages.length; i++) {
+      if (stages[i].title.trim().length > STAGE_TITLE_MAX) {
+        setErrorMsg(`Заголовок этапа ${i + 1} не должен превышать ${STAGE_TITLE_MAX} символов`);
+        return;
+      }
+      if (stages[i].description.trim().length > STAGE_DESC_MAX) {
+        setErrorMsg(`Описание этапа ${i + 1} не должно превышать ${STAGE_DESC_MAX} символов`);
+        return;
+      }
+    }
+    for (let i = 0; i < faq.length; i++) {
+      if (faq[i].question.trim().length > FAQ_QUESTION_MAX) {
+        setErrorMsg(`Вопрос FAQ ${i + 1} не должен превышать ${FAQ_QUESTION_MAX} символов`);
+        return;
+      }
+      if (faq[i].answer.trim().length > FAQ_ANSWER_MAX) {
+        setErrorMsg(`Ответ FAQ ${i + 1} не должен превышать ${FAQ_ANSWER_MAX} символов`);
+        return;
+      }
+    }
+    if (mode === 'create') {
+      const g = Number(goalAmount);
+      if (!Number.isFinite(g) || g < 1000 || g > 100_000_000) {
+        setErrorMsg('Целевая сумма должна быть от 1 000 до 100 000 000 ₽');
+        return;
+      }
+    }
+
     const cleanStages = stages
       .filter((s) => s.title.trim())
       .map((s) => ({ title: s.title.trim(), description: s.description.trim() || null }));
@@ -292,7 +360,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6">
+    <form onSubmit={handleSubmit} noValidate className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">
           {mode === 'create'
@@ -331,8 +399,14 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">Название проекта</label>
+            <FieldLabelWithCounter
+              label="Название проекта"
+              htmlFor="project-title"
+              currentLength={title.length}
+              maxLength={PROJECT_TITLE_MAX}
+            />
             <Input
+              id="project-title"
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -343,32 +417,39 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">Краткое описание (до 500 символов)</label>
+            <FieldLabelWithCounter
+              label="Краткое описание"
+              htmlFor="project-short-desc"
+              currentLength={shortDescription.length}
+              maxLength={SHORT_DESC_MAX}
+            />
             <Textarea
+              id="project-short-desc"
               value={shortDescription}
               onChange={(e) => {
                 setShortDescription(e.target.value);
                 markDirty();
               }}
-              maxLength={500}
               required
             />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Целевая сумма (₽, от 1 000 до 100 000 000)</label>
-              <Input
-                type="number"
+              <label className="text-sm font-medium" htmlFor="project-goal">
+                Целевая сумма (₽, от 1 000 до 100 000 000)
+              </label>
+              <FormattedNumberInput
+                id="project-goal"
                 min={1000}
                 max={100000000}
+                step={100}
                 value={goalAmount}
-                onChange={(e) => {
-                  setGoalAmount(e.target.value);
+                onValueChange={(val) => {
+                  setGoalAmount(val);
                   markDirty();
                 }}
                 disabled={mode === 'edit'}
-                required
               />
             </div>
             <div className="space-y-1.5">
@@ -421,7 +502,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">Дополнительные изображения</label>
+            <label className="text-sm font-medium">Галерея проекта (изображения и видео)</label>
             <div className="flex flex-wrap items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent">
                 <Upload className="h-4 w-4" />
@@ -432,17 +513,48 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   className="hidden"
                   onChange={(e) =>
                     handleUpload(e.target.files?.[0], 'project_image', (p) =>
-                      setImages((prev) => [...prev, p]),
+                      setImages((prev) => [...prev, { filePath: p, mediaType: 'image' }]),
                     )
                   }
                 />
               </label>
+              <div className="flex flex-1 min-w-[260px] gap-2">
+                <Input
+                  placeholder="Ссылка на видео (YouTube, Rutube, MP4...)"
+                  value={videoUrlInput}
+                  onChange={(e) => setVideoUrlInput(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const url = videoUrlInput.trim();
+                    if (!url) return;
+                    setImages((prev) => [...prev, { filePath: url, mediaType: 'video' }]);
+                    setVideoUrlInput('');
+                    markDirty();
+                  }}
+                >
+                  Добавить видео
+                </Button>
+              </div>
             </div>
             {images.length > 0 && (
               <div className="flex flex-wrap gap-3 pt-2">
-                {images.map((img, i) => (
-                  <div key={i} className="relative">
-                    <img src={img} alt="" className="h-20 w-28 rounded border object-cover" />
+                {images.map((item, i) => (
+                  <div key={i} className="relative h-20 w-28 overflow-hidden rounded border bg-muted">
+                    {item.mediaType === 'image' ? (
+                      <img
+                        src={getThumbUrl(item.filePath)}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center p-1 text-center text-[10px] text-muted-foreground">
+                        <Play className="mb-1 h-4 w-4" />
+                        <span className="line-clamp-2 break-all">{item.filePath}</span>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -464,7 +576,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
               <label className="text-sm font-medium">Описание проекта (Markdown)</label>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs hover:bg-accent">
                 <Upload className="h-3.5 w-3.5" />
-                Вставить картинку в Markdown
+                Вставить картинку в описание
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/gif"
@@ -539,6 +651,11 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
           ) : (
             stages.map((st, idx) => (
               <div key={idx} className="space-y-2 rounded-lg border p-3">
+                <FieldLabelWithCounter
+                  label={`Этап ${idx + 1}: заголовок`}
+                  currentLength={st.title.length}
+                  maxLength={STAGE_TITLE_MAX}
+                />
                 <div className="flex items-center gap-2">
                   <Input
                     placeholder={`Этап ${idx + 1}: заголовок`}
@@ -578,16 +695,23 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
-                <Textarea
-                  placeholder="Описание этапа (необязательно)"
-                  value={st.description}
-                  onChange={(e) => {
-                    const next = [...stages];
-                    next[idx] = { ...next[idx], description: e.target.value };
-                    setStages(next);
-                    markDirty();
-                  }}
-                />
+                <div className="space-y-1">
+                  <FieldLabelWithCounter
+                    label="Описание этапа (необязательно)"
+                    currentLength={st.description.length}
+                    maxLength={STAGE_DESC_MAX}
+                  />
+                  <Textarea
+                    placeholder="Описание этапа (необязательно)"
+                    value={st.description}
+                    onChange={(e) => {
+                      const next = [...stages];
+                      next[idx] = { ...next[idx], description: e.target.value };
+                      setStages(next);
+                      markDirty();
+                    }}
+                  />
+                </div>
               </div>
             ))
           )}
@@ -615,6 +739,11 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
           ) : (
             faq.map((item, idx) => (
               <div key={idx} className="space-y-2 rounded-lg border p-3">
+                <FieldLabelWithCounter
+                  label={`Вопрос ${idx + 1}`}
+                  currentLength={item.question.length}
+                  maxLength={FAQ_QUESTION_MAX}
+                />
                 <div className="flex items-center gap-2">
                   <Input
                     placeholder="Вопрос"
@@ -654,16 +783,23 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
-                <Textarea
-                  placeholder="Ответ"
-                  value={item.answer}
-                  onChange={(e) => {
-                    const next = [...faq];
-                    next[idx] = { ...next[idx], answer: e.target.value };
-                    setFaq(next);
-                    markDirty();
-                  }}
-                />
+                <div className="space-y-1">
+                  <FieldLabelWithCounter
+                    label="Ответ"
+                    currentLength={item.answer.length}
+                    maxLength={FAQ_ANSWER_MAX}
+                  />
+                  <Textarea
+                    placeholder="Ответ"
+                    value={item.answer}
+                    onChange={(e) => {
+                      const next = [...faq];
+                      next[idx] = { ...next[idx], answer: e.target.value };
+                      setFaq(next);
+                      markDirty();
+                    }}
+                  />
+                </div>
               </div>
             ))
           )}

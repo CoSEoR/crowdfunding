@@ -66,7 +66,7 @@ export function HomePage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Обсуждайте проекты в древовидных комментариях, подписывайтесь на авторов и получайте
+            Обсуждайте проекты, подписывайтесь на авторов и получайте
             достижения.
           </CardContent>
         </Card>

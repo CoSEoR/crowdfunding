@@ -1,11 +1,30 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Bell, BellOff, Bookmark, Clock, Edit, Eye, EyeOff, Gift, Heart, Plus, Trash2, Upload, Users } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Bell,
+  BellOff,
+  Bookmark,
+  Clock,
+  Edit,
+  Eye,
+  EyeOff,
+  Gift,
+  Heart,
+  MessageSquare,
+  MoreVertical,
+  Pin,
+  Plus,
+  Trash2,
+  Upload,
+  User,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import {
+  MAX_UPLOAD_SIZE_BYTES,
+  MAX_UPLOAD_SIZE_MESSAGE,
   uploadImageFile,
   useCloseProject,
-  useCreatePledge,
   useCreateReward,
   useDeleteReward,
   useOrderReward,
@@ -14,20 +33,32 @@ import {
 } from '@/hooks/useProjects';
 import { useToggleBookmark, useToggleProjectFollow } from '@/hooks/useSocial';
 import { useToggleProjectCommentNotifications } from '@/hooks/useNotificationsAndAchievements';
+import {
+  useDeleteBlogPost,
+  useLikeBlogPost,
+  usePinBlogPost,
+  useProjectBlog,
+} from '@/hooks/useBlogAndComments';
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { CommentsSection } from '@/components/CommentsSection';
 import { ReportButton } from '@/components/ReportButton';
+import { ProjectMediaSlider } from '@/components/ProjectMediaSlider';
+import { PledgeModal } from '@/components/PledgeModal';
 import { formatMoney, getTimeLeftLabel } from '@/components/ProjectCard';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID, getThumbUrl } from '@/lib/utils';
+
+type ProjectTab = 'about' | 'rewards' | 'stages' | 'blog' | 'faq' | 'comments';
 
 export function ProjectDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { data, isLoading, error } = useProjectDetail(slug);
   const project = data?.project;
@@ -35,24 +66,26 @@ export function ProjectDetailPage() {
   const projectId = project?.id ?? '';
   const projectSlug = slug ?? '';
 
+  const [activeTab, setActiveTab] = useState<ProjectTab>('about');
+  const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
+
   const closeMutation = useCloseProject(projectId, projectSlug);
   const followMutation = useToggleProjectFollow(projectId, projectSlug);
   const bookmarkMutation = useToggleBookmark(projectId, projectSlug);
   const toggleCommentNotifMutation = useToggleProjectCommentNotifications(projectId, projectSlug);
-  const pledgeMutation = useCreatePledge(projectId, projectSlug);
   const createRewardMutation = useCreateReward(projectId, projectSlug);
   const updateRewardMutation = useUpdateReward(projectSlug);
   const deleteRewardMutation = useDeleteReward(projectSlug);
   const orderRewardMutation = useOrderReward(projectSlug);
 
-  // Pledge form state
+  const blogQuery = useProjectBlog(activeTab === 'blog' ? projectSlug : undefined);
+  const likePostMutation = useLikeBlogPost(projectSlug, '');
+  const pinPostMutation = usePinBlogPost(projectSlug);
+  const deletePostMutation = useDeleteBlogPost(projectSlug);
+
+  // Pledge modal state
   const [showPledgeForm, setShowPledgeForm] = useState(false);
-  const [pledgeAmount, setPledgeAmount] = useState('500');
-  const [guestEmail, setGuestEmail] = useState('');
-  const [guestName, setGuestName] = useState('');
-  const [pledgeKey, setPledgeKey] = useState(() => generateUUID());
   const [pledgeMsg, setPledgeMsg] = useState<string | null>(null);
-  const [pledgeErr, setPledgeErr] = useState<string | null>(null);
 
   // Reward creation form state
   const [showAddReward, setShowAddReward] = useState(false);
@@ -100,24 +133,6 @@ export function ProjectDetailPage() {
   const isActivePublished =
     project.fundingStatus === 'active' && project.publicationStatus === 'published';
 
-  const handlePledgeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPledgeErr(null);
-    setPledgeMsg(null);
-    try {
-      await pledgeMutation.mutateAsync({
-        amount: Number(pledgeAmount),
-        idempotencyKey: pledgeKey,
-        ...(!user ? { guestEmail, guestName: guestName || undefined } : {}),
-      });
-      setPledgeMsg('Демонстрационная поддержка успешно оформлена!');
-      setPledgeKey(generateUUID());
-      setShowPledgeForm(false);
-    } catch (err) {
-      setPledgeErr(err instanceof ApiError ? err.message : 'Не удалось оформить поддержку');
-    }
-  };
-
   const handleCreateReward = async (e: React.FormEvent) => {
     e.preventDefault();
     setRewardErr(null);
@@ -159,8 +174,19 @@ export function ProjectDetailPage() {
     }
   };
 
+  const tabs: Array<{ key: ProjectTab; label: string }> = [
+    { key: 'about', label: 'О проекте' },
+    { key: 'rewards', label: `Награды (${project.rewardItems.length})` },
+    { key: 'stages', label: `Этапы (${project.stages.length})` },
+    { key: 'blog', label: `Блог (${project._count.blogPosts})` },
+    { key: 'faq', label: `FAQ (${project.faq.length})` },
+    { key: 'comments', label: 'Комментарии' },
+  ];
+
+  const authorName = project.author.displayName || project.author.username;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {project.publicationStatus === 'blocked' && (
         <div className="rounded-xl border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
           <strong>Проект заблокирован модерацией.</strong> Причина:{' '}
@@ -168,114 +194,35 @@ export function ProjectDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-3xl font-bold tracking-tight">{project.title}</h1>
-              {project.fundingStatus !== 'active' && (
-                <Badge variant={project.fundingStatus === 'successful' ? 'default' : 'secondary'}>
-                  {project.fundingStatus === 'successful'
-                    ? 'Сбор успешен'
-                    : 'Сбор не завершён успешно'}
-                </Badge>
-              )}
-            </div>
-            <p className="mt-2 text-muted-foreground">{project.shortDescription}</p>
-          </div>
-
-          <div className="aspect-video overflow-hidden rounded-xl border bg-muted">
-            {project.coverPath ? (
-              <img
-                src={project.coverPath}
-                alt={project.title}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                Обложка не загружена
-              </div>
+      {/* Mobile order: 1 Slider -> 2 Title/ShortDesc -> 3 Info Sidebar -> 4 Tabs + Tab Content
+          Desktop (lg): Left column (Title -> Slider -> Tabs + Content), Right column (Info Sidebar) */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[1fr_360px] lg:items-start lg:gap-8">
+        {/* Title & Short Description: order-2 on mobile, row 1 col 1 on lg */}
+        <div className="order-2 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{project.title}</h1>
+            {project.fundingStatus !== 'active' && (
+              <Badge variant={project.fundingStatus === 'successful' ? 'default' : 'secondary'}>
+                {project.fundingStatus === 'successful'
+                  ? 'Сбор успешен'
+                  : 'Сбор не завершён успешно'}
+              </Badge>
             )}
           </div>
+          <p className="mt-2 text-muted-foreground">{project.shortDescription}</p>
+        </div>
 
-          {project.images.length > 0 && (
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-              {project.images.map((img) => (
-                <img
-                  key={img.id}
-                  src={img.filePath}
-                  alt=""
-                  className="aspect-video rounded-lg border object-cover"
-                />
-              ))}
-            </div>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Описание проекта</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <MarkdownContent content={project.description} />
-            </CardContent>
-          </Card>
-
-          {project.stages.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Этапы проекта</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {project.stages.map((st, idx) => (
-                  <div key={st.id} className="rounded-lg border p-3">
-                    <div className="font-medium">
-                      {idx + 1}. {st.title}
-                    </div>
-                    {st.description && (
-                      <p className="mt-1 text-sm text-muted-foreground">{st.description}</p>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          {project.faq.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Частые вопросы (FAQ)</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {project.faq.map((item) => (
-                  <div key={item.id} className="rounded-lg border p-3">
-                    <div className="font-medium">{item.question}</div>
-                    <p className="mt-1 text-sm text-muted-foreground">{item.answer}</p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle>Блог проекта ({project._count.blogPosts})</CardTitle>
-              <Link to={`/projects/${project.slug}/blog`}>
-                <Button variant="outline" size="sm">
-                  Открыть блог
-                </Button>
-              </Link>
-            </CardHeader>
-          </Card>
-
-          <CommentsSection
-            projectId={project.id}
-            commentsEnabled={project.commentsEnabled}
-            repliesEnabled={project.repliesEnabled}
-            publicationStatus={project.publicationStatus}
+        {/* Media Slider: order-1 on mobile, row 2 col 1 on lg */}
+        <div className="order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-2">
+          <ProjectMediaSlider
+            coverPath={project.coverPath}
+            gallery={project.images}
+            title={project.title}
           />
         </div>
 
-        <aside className="space-y-4">
+        {/* Info Sidebar: order-3 on mobile, col 2 row 1..3 on lg, sticky on desktop */}
+        <aside className="order-3 min-w-0 lg:order-none lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-20">
           <Card>
             <CardContent className="space-y-4 p-6">
               <div className="space-y-1">
@@ -313,84 +260,16 @@ export function ProjectDetailPage() {
               )}
 
               {isActivePublished && (
-                <div className="space-y-3">
-                  <Button
-                    className="w-full gap-2"
-                    onClick={() => {
-                      setShowPledgeForm((v) => !v);
-                      setPledgeErr(null);
-                      setPledgeMsg(null);
-                    }}
-                  >
-                    <Heart className="h-4 w-4" />
-                    Поддержать проект
-                  </Button>
-
-                  {showPledgeForm && (
-                    <form
-                      onSubmit={handlePledgeSubmit}
-                      className="space-y-3 rounded-lg border bg-muted/30 p-3 text-sm"
-                    >
-                      <div className="text-xs text-muted-foreground">
-                        Демонстрационная поддержка без реального списания средств.
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {['100', '500', '1000', '5000'].map((preset) => (
-                          <Button
-                            key={preset}
-                            type="button"
-                            size="sm"
-                            variant={pledgeAmount === preset ? 'default' : 'outline'}
-                            onClick={() => setPledgeAmount(preset)}
-                          >
-                            {preset} ₽
-                          </Button>
-                        ))}
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium">Сумма (₽, мин. 50)</label>
-                        <Input
-                          type="number"
-                          min={50}
-                          max={10000000}
-                          value={pledgeAmount}
-                          onChange={(e) => setPledgeAmount(e.target.value)}
-                          required
-                        />
-                      </div>
-                      {!user && (
-                        <>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium">Email гостя (обязательно)</label>
-                            <Input
-                              type="email"
-                              placeholder="guest@example.com"
-                              value={guestEmail}
-                              onChange={(e) => setGuestEmail(e.target.value)}
-                              required
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium">Имя (необязательно)</label>
-                            <Input
-                              placeholder="Ваше имя"
-                              value={guestName}
-                              onChange={(e) => setGuestName(e.target.value)}
-                            />
-                          </div>
-                        </>
-                      )}
-                      {pledgeErr && <p className="text-xs text-destructive">{pledgeErr}</p>}
-                      <Button
-                        type="submit"
-                        className="w-full"
-                        disabled={pledgeMutation.isPending}
-                      >
-                        {pledgeMutation.isPending ? 'Оформление...' : 'Подтвердить (Демо)'}
-                      </Button>
-                    </form>
-                  )}
-                </div>
+                <Button
+                  className="w-full gap-2"
+                  onClick={() => {
+                    setPledgeMsg(null);
+                    setShowPledgeForm(true);
+                  }}
+                >
+                  <Heart className="h-4 w-4" />
+                  Поддержать проект
+                </Button>
               )}
 
               {user && (
@@ -463,340 +342,597 @@ export function ProjectDetailPage() {
               )}
 
               <div className="flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
-                <div>
-                  Автор:{' '}
-                  <Link
-                    to={`/users/${project.author.username}`}
-                    className="font-medium text-foreground hover:underline"
-                  >
-                    {project.author.displayName || project.author.username}
-                  </Link>
-                </div>
+                <Link
+                  to={`/users/${project.author.username}`}
+                  className="flex items-center gap-2 font-medium text-foreground hover:underline"
+                >
+                  {project.author.avatarPath ? (
+                    <img
+                      src={getThumbUrl(project.author.avatarPath)}
+                      alt=""
+                      className="h-6 w-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted">
+                      <User className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                  <span>{authorName}</span>
+                </Link>
                 {!project.viewerState.isAuthor && (
                   <ReportButton targetType="project" targetId={project.id} compact />
                 )}
               </div>
             </CardContent>
           </Card>
+        </aside>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Gift className="h-4 w-4" /> Награды ({project.rewardItems.length})
-              </CardTitle>
-              {project.viewerState.isAuthor && isActivePublished && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setShowAddReward((v) => !v)}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {orderMsg && (
-                <div className="rounded-md bg-green-500/10 p-2.5 text-xs text-green-700">
-                  {orderMsg}
-                </div>
-              )}
+        {/* Tabs & Tab Content: order-4 on mobile, row 3 col 1 on lg */}
+        <div className="order-4 min-w-0 space-y-6 lg:order-none lg:col-start-1 lg:row-start-3">
+          <div
+            role="tablist"
+            className="flex w-full gap-2 overflow-x-auto border-b pb-2 whitespace-nowrap"
+          >
+            {tabs.map((t) => (
+              <Button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === t.key}
+                size="sm"
+                variant={activeTab === t.key ? 'default' : 'ghost'}
+                onClick={() => setActiveTab(t.key)}
+                className="shrink-0"
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
 
-              {showAddReward && (
-                <form onSubmit={handleCreateReward} className="space-y-2.5 rounded-lg border p-3 text-sm">
-                  <div className="font-medium">Новая награда</div>
-                  <Input
-                    placeholder="Название"
-                    value={rewardTitle}
-                    onChange={(e) => setRewardTitle(e.target.value)}
-                    required
-                  />
-                  <Textarea
-                    placeholder="Описание"
-                    value={rewardDesc}
-                    onChange={(e) => setRewardDesc(e.target.value)}
-                  />
-                  <div className="grid grid-cols-2 gap-2">
+          {activeTab === 'about' && (
+            <Card>
+              <CardHeader>
+                <CardTitle>О проекте</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <MarkdownContent content={project.description} />
+              </CardContent>
+            </Card>
+          )}
+
+          {activeTab === 'rewards' && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Gift className="h-5 w-5" /> Награды ({project.rewardItems.length})
+                </CardTitle>
+                {project.viewerState.isAuthor && isActivePublished && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={() => setShowAddReward((v) => !v)}
+                  >
+                    <Plus className="h-4 w-4" /> Добавить награду
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {orderMsg && (
+                  <div className="rounded-md bg-green-500/10 p-2.5 text-xs text-green-700">
+                    {orderMsg}
+                  </div>
+                )}
+
+                {showAddReward && (
+                  <form onSubmit={handleCreateReward} className="space-y-3 rounded-lg border p-4 text-sm">
+                    <div className="font-medium">Новая награда</div>
                     <Input
-                      type="number"
-                      min={1}
-                      placeholder="Цена (₽)"
-                      value={rewardPrice}
-                      onChange={(e) => setRewardPrice(e.target.value)}
+                      placeholder="Название"
+                      value={rewardTitle}
+                      onChange={(e) => setRewardTitle(e.target.value)}
                       required
                     />
-                    <Input
-                      type="number"
-                      min={1}
-                      placeholder="Лимит (пусто = без)"
-                      value={rewardLimit}
-                      onChange={(e) => setRewardLimit(e.target.value)}
+                    <Textarea
+                      placeholder="Описание"
+                      value={rewardDesc}
+                      onChange={(e) => setRewardDesc(e.target.value)}
                     />
-                  </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1 text-xs hover:bg-accent">
-                    <Upload className="h-3.5 w-3.5" />
-                    {rewardImage ? 'Изображение загружено' : 'Изображение (необяз.)'}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const res = await uploadImageFile(f, 'reward_image');
-                        setRewardImage(res.file.filePath);
-                      }}
-                    />
-                  </label>
-                  {rewardErr && <p className="text-xs text-destructive">{rewardErr}</p>}
-                  <Button type="submit" size="sm" className="w-full" disabled={createRewardMutation.isPending}>
-                    Создать награду
-                  </Button>
-                </form>
-              )}
-
-              {project.rewardItems.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Награды пока не добавлены.</p>
-              ) : (
-                project.rewardItems.map((r) => {
-                  const remaining =
-                    r.quantityLimit !== null ? Math.max(0, r.quantityLimit - r.quantityOrdered) : null;
-                  const soldOut = remaining !== null && remaining <= 0;
-                  const isEditing = editingRewardId === r.id;
-                  const isOrdering = orderingRewardId === r.id;
-
-                  return (
-                    <div key={r.id} className="space-y-2 rounded-lg border p-3 text-sm">
-                      {r.imagePath && (
-                        <img
-                          src={r.imagePath}
-                          alt={r.title}
-                          className="aspect-video w-full rounded object-cover"
-                        />
-                      )}
-                      <div className="flex items-start justify-between gap-2 font-medium">
-                        <span>
-                          {r.title}
-                          {!r.isActive && (
-                            <Badge variant="secondary" className="ml-2">
-                              Скрыта
-                            </Badge>
-                          )}
-                        </span>
-                        <span className="shrink-0">{formatMoney(r.price)}</span>
-                      </div>
-                      {r.description && (
-                        <p className="text-xs text-muted-foreground">{r.description}</p>
-                      )}
-                      <div className="text-xs text-muted-foreground">
-                        Оформили: {r.uniqueBuyersCount} чел.
-                        {r.quantityLimit !== null && ` · Осталось: ${remaining} из ${r.quantityLimit}`}
-                      </div>
-
-                      {user && (
-                <div className="flex gap-2">
-                  {!project.viewerState.isAuthor && (
-                    <Button
-                      variant={project.viewerState.isFollowing ? 'default' : 'outline'}
-                      size="sm"
-                      className="flex-1 gap-1.5"
-                      disabled={followMutation.isPending}
-                      onClick={() => followMutation.mutate()}
-                    >
-                      {project.viewerState.isFollowing ? (
-                        <>
-                          <BellOff className="h-4 w-4" /> Вы подписаны
-                        </>
-                      ) : (
-                        <>
-                          <Bell className="h-4 w-4" /> Подписаться
-                        </>
-                      )}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <FormattedNumberInput
+                        min={1}
+                        step={100}
+                        placeholder="Цена (₽)"
+                        value={rewardPrice}
+                        onValueChange={setRewardPrice}
+                      />
+                      <FormattedNumberInput
+                        min={1}
+                        step={1}
+                        placeholder="Лимит (пусто = без)"
+                        value={rewardLimit}
+                        onValueChange={setRewardLimit}
+                      />
+                    </div>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1 text-xs hover:bg-accent">
+                      <Upload className="h-3.5 w-3.5" />
+                      {rewardImage ? 'Изображение загружено' : 'Изображение (необяз.)'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!f) return;
+                          setRewardErr(null);
+                          if (f.size > MAX_UPLOAD_SIZE_BYTES) {
+                            setRewardErr(MAX_UPLOAD_SIZE_MESSAGE);
+                            return;
+                          }
+                          try {
+                            const res = await uploadImageFile(f, 'reward_image');
+                            setRewardImage(res.file.filePath);
+                          } catch (err) {
+                            setRewardErr(
+                              err instanceof ApiError ? err.message : 'Не удалось загрузить изображение',
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                    {rewardErr && <p className="text-xs text-destructive">{rewardErr}</p>}
+                    <Button type="submit" size="sm" disabled={createRewardMutation.isPending}>
+                      Создать награду
                     </Button>
-                  )}
-                  <Button
-                    variant={project.viewerState.isBookmarked ? 'default' : 'outline'}
-                    size="sm"
-                    className="flex-1 gap-1.5"
-                    disabled={bookmarkMutation.isPending}
-                    onClick={() => bookmarkMutation.mutate()}
-                  >
-                    <Bookmark className="h-4 w-4" />
-                    {project.viewerState.isBookmarked ? 'В закладках' : 'В закладки'}
-                  </Button>
-                </div>
-              )}
+                  </form>
+                )}
 
-              {project.viewerState.isAuthor && isActivePublished && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              if (isEditing) {
-                                setEditingRewardId(null);
-                              } else {
-                                setEditingRewardId(r.id);
-                                setEditDesc(r.description ?? '');
-                                setEditPrice(String(r.price));
-                                setEditLimit(r.quantityLimit ? String(r.quantityLimit) : '');
-                              }
-                            }}
-                          >
-                            <Edit className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            title={r.isActive ? 'Скрыть награду' : 'Показать награду'}
-                            onClick={() =>
-                              updateRewardMutation.mutate({
-                                id: r.id,
-                                payload: { isActive: !r.isActive },
-                              })
-                            }
-                          >
-                            {r.isActive ? (
-                              <EyeOff className="h-3.5 w-3.5" />
-                            ) : (
-                              <Eye className="h-3.5 w-3.5" />
+                {project.rewardItems.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Награды пока не добавлены.</p>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {project.rewardItems.map((r) => {
+                      const remaining =
+                        r.quantityLimit !== null ? Math.max(0, r.quantityLimit - r.quantityOrdered) : null;
+                      const soldOut = remaining !== null && remaining <= 0;
+                      const isEditing = editingRewardId === r.id;
+                      const isOrdering = orderingRewardId === r.id;
+
+                      return (
+                        <div key={r.id} className="flex flex-col justify-between space-y-3 rounded-lg border p-4 text-sm">
+                          <div className="space-y-2">
+                            {r.imagePath && (
+                              <img
+                                src={getThumbUrl(r.imagePath)}
+                                alt={r.title}
+                                loading="lazy"
+                                className="aspect-video w-full rounded object-cover"
+                              />
                             )}
-                          </Button>
-                          {r.quantityOrdered === 0 && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                if (window.confirm(`Удалить награду «${r.title}»?`)) {
-                                  deleteRewardMutation.mutate(r.id);
-                                }
-                              }}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                            </Button>
-                          )}
-                        </div>
-                      )}
-
-                      {isEditing && (
-                        <div className="space-y-2 border-t pt-2">
-                          <Textarea
-                            value={editDesc}
-                            onChange={(e) => setEditDesc(e.target.value)}
-                            placeholder="Описание"
-                          />
-                          <div className="grid grid-cols-2 gap-2">
-                            <Input
-                              type="number"
-                              min={1}
-                              value={editPrice}
-                              onChange={(e) => setEditPrice(e.target.value)}
-                              placeholder="Цена"
-                            />
-                            <Input
-                              type="number"
-                              min={Math.max(1, r.quantityOrdered)}
-                              value={editLimit}
-                              onChange={(e) => setEditLimit(e.target.value)}
-                              placeholder="Лимит"
-                            />
+                            <div className="flex items-start justify-between gap-2 font-medium">
+                              <span>
+                                {r.title}
+                                {!r.isActive && (
+                                  <Badge variant="secondary" className="ml-2">
+                                    Скрыта
+                                  </Badge>
+                                )}
+                              </span>
+                              <span className="shrink-0 font-semibold">{formatMoney(r.price)}</span>
+                            </div>
+                            {r.description && (
+                              <p className="text-xs text-muted-foreground">{r.description}</p>
+                            )}
+                            <div className="text-xs text-muted-foreground">
+                              Оформили: {r.uniqueBuyersCount} чел.
+                              {r.quantityLimit !== null && ` · Осталось: ${remaining} из ${r.quantityLimit}`}
+                            </div>
                           </div>
-                          <Button
-                            size="sm"
-                            onClick={async () => {
-                              await updateRewardMutation.mutateAsync({
-                                id: r.id,
-                                payload: {
-                                  description: editDesc || null,
-                                  price: Number(editPrice),
-                                  quantityLimit: editLimit ? Number(editLimit) : null,
-                                },
-                              });
-                              setEditingRewardId(null);
-                            }}
-                          >
-                            Сохранить
-                          </Button>
-                        </div>
-                      )}
 
-                      {isActivePublished && r.isActive && !soldOut && (
-                        <>
-                          {user ? (
-                            isOrdering ? (
-                              <form
-                                onSubmit={(e) => handleOrderReward(e, r.id)}
-                                className="space-y-2 border-t pt-2"
-                              >
-                                <div className="flex items-center gap-2">
-                                  <label className="text-xs">Кол-во:</label>
-                                  <Input
-                                    type="number"
-                                    min={1}
-                                    max={remaining ?? 100}
-                                    value={orderQty}
-                                    onChange={(e) => setOrderQty(Number(e.target.value) || 1)}
-                                    className="h-8 w-20"
-                                  />
-                                  <span className="text-xs font-medium">
-                                    = {formatMoney(Number(r.price) * orderQty)}
-                                  </span>
-                                </div>
-                                {orderErr && <p className="text-xs text-destructive">{orderErr}</p>}
-                                <div className="flex gap-2">
+                          <div className="space-y-2">
+                            {project.viewerState.isAuthor && isActivePublished && (
+                              <div className="flex flex-wrap gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    if (isEditing) {
+                                      setEditingRewardId(null);
+                                    } else {
+                                      setEditingRewardId(r.id);
+                                      setEditDesc(r.description ?? '');
+                                      setEditPrice(String(Math.round(Number(r.price))));
+                                      setEditLimit(r.quantityLimit ? String(r.quantityLimit) : '');
+                                    }
+                                  }}
+                                >
+                                  <Edit className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  title={r.isActive ? 'Скрыть награду' : 'Показать награду'}
+                                  onClick={() =>
+                                    updateRewardMutation.mutate({
+                                      id: r.id,
+                                      payload: { isActive: !r.isActive },
+                                    })
+                                  }
+                                >
+                                  {r.isActive ? (
+                                    <EyeOff className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Eye className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                                {r.quantityOrdered === 0 && (
                                   <Button
-                                    type="submit"
-                                    size="sm"
-                                    className="flex-1"
-                                    disabled={orderRewardMutation.isPending}
-                                  >
-                                    Подтвердить (Демо)
-                                  </Button>
-                                  <Button
-                                    type="button"
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => setOrderingRewardId(null)}
+                                    onClick={() => {
+                                      if (window.confirm(`Удалить награду «${r.title}»?`)) {
+                                        deleteRewardMutation.mutate(r.id);
+                                      }
+                                    }}
                                   >
-                                    Отмена
+                                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
                                   </Button>
-                                </div>
-                              </form>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                className="w-full"
-                                onClick={() => {
-                                  setOrderingRewardId(r.id);
-                                  setOrderQty(1);
-                                  setOrderErr(null);
-                                  setOrderMsg(null);
-                                }}
-                              >
-                                Выбрать награду
-                              </Button>
-                            )
-                          ) : (
-                            <Link to="/login" className="block text-xs text-muted-foreground underline">
-                              Войдите, чтобы заказать награду
-                            </Link>
-                          )}
-                        </>
-                      )}
+                                )}
+                              </div>
+                            )}
 
-                      {soldOut && (
-                        <div className="text-xs font-medium text-muted-foreground">
-                          Все экземпляры разобраны
+                            {isEditing && (
+                              <div className="space-y-2 border-t pt-2">
+                                <Textarea
+                                  value={editDesc}
+                                  onChange={(e) => setEditDesc(e.target.value)}
+                                  placeholder="Описание"
+                                />
+                                <div className="grid grid-cols-2 gap-2">
+                                  <FormattedNumberInput
+                                    min={1}
+                                    step={100}
+                                    value={editPrice}
+                                    onValueChange={setEditPrice}
+                                    placeholder="Цена"
+                                  />
+                                  <FormattedNumberInput
+                                    min={Math.max(1, r.quantityOrdered)}
+                                    step={1}
+                                    value={editLimit}
+                                    onValueChange={setEditLimit}
+                                    placeholder="Лимит"
+                                  />
+                                </div>
+                                <Button
+                                  size="sm"
+                                  onClick={async () => {
+                                    await updateRewardMutation.mutateAsync({
+                                      id: r.id,
+                                      payload: {
+                                        description: editDesc || null,
+                                        price: Number(editPrice),
+                                        quantityLimit: editLimit ? Number(editLimit) : null,
+                                      },
+                                    });
+                                    setEditingRewardId(null);
+                                  }}
+                                >
+                                  Сохранить
+                                </Button>
+                              </div>
+                            )}
+
+                            {isActivePublished && r.isActive && !soldOut && (
+                              <>
+                                {user ? (
+                                  isOrdering ? (
+                                    <form
+                                      onSubmit={(e) => handleOrderReward(e, r.id)}
+                                      className="space-y-2 border-t pt-2"
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <label className="text-xs">Кол-во:</label>
+                                        <Input
+                                          type="number"
+                                          min={1}
+                                          max={remaining ?? 100}
+                                          value={orderQty}
+                                          onChange={(e) => setOrderQty(Number(e.target.value) || 1)}
+                                          className="h-8 w-20"
+                                        />
+                                        <span className="text-xs font-medium">
+                                          = {formatMoney(Number(r.price) * orderQty)}
+                                        </span>
+                                      </div>
+                                      {orderErr && <p className="text-xs text-destructive">{orderErr}</p>}
+                                      <div className="flex gap-2">
+                                        <Button
+                                          type="submit"
+                                          size="sm"
+                                          className="flex-1"
+                                          disabled={orderRewardMutation.isPending}
+                                        >
+                                          Подтвердить (Демо)
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => setOrderingRewardId(null)}
+                                        >
+                                          Отмена
+                                        </Button>
+                                      </div>
+                                    </form>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      className="w-full"
+                                      onClick={() => {
+                                        setOrderingRewardId(r.id);
+                                        setOrderQty(1);
+                                        setOrderErr(null);
+                                        setOrderMsg(null);
+                                      }}
+                                    >
+                                      Выбрать награду
+                                    </Button>
+                                  )
+                                ) : (
+                                  <Link to="/login" className="block text-xs text-muted-foreground underline">
+                                    Войдите, чтобы заказать награду
+                                  </Link>
+                                )}
+                              </>
+                            )}
+
+                            {soldOut && (
+                              <div className="text-xs font-medium text-muted-foreground">
+                                Все экземпляры разобраны
+                              </div>
+                            )}
+                          </div>
                         </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {activeTab === 'stages' && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Этапы проекта</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {project.stages.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Этапы проекта пока не добавлены.</p>
+                ) : (
+                  project.stages.map((st, idx) => (
+                    <div key={st.id} className="rounded-lg border p-3">
+                      <div className="font-medium">
+                        {idx + 1}. {st.title}
+                      </div>
+                      {st.description && (
+                        <p className="mt-1 text-sm text-muted-foreground">{st.description}</p>
                       )}
                     </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {activeTab === 'blog' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold">Публикации блога</h2>
+                {project.viewerState.isAuthor && project.publicationStatus !== 'blocked' && (
+                  <Link to={`/projects/${project.slug}/blog`}>
+                    <Button size="sm" variant="outline" className="gap-1.5">
+                      <Plus className="h-4 w-4" /> Управление блогом
+                    </Button>
+                  </Link>
+                )}
+              </div>
+
+              {blogQuery.isLoading ? (
+                <p className="text-sm text-muted-foreground">Загрузка публикаций...</p>
+              ) : !blogQuery.data?.posts.length ? (
+                <Card>
+                  <CardContent className="p-8 text-center text-sm text-muted-foreground">
+                    В блоге проекта пока нет публикаций.
+                  </CardContent>
+                </Card>
+              ) : (
+                blogQuery.data.posts.map((post) => {
+                  const postUrl = `/projects/${project.slug}/blog/${post.slug}`;
+                  const menuOpen = openMenuPostId === post.id;
+                  return (
+                    <Card
+                      key={post.id}
+                      onClick={() => navigate(postUrl)}
+                      className="cursor-pointer transition-shadow hover:shadow-md"
+                    >
+                      <CardContent className="space-y-4 p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-2">
+                            {post.isPinned && <Badge>Закреплено</Badge>}
+                            <h3 className="text-lg font-semibold leading-snug">{post.title}</h3>
+
+                            <Link
+                              to={`/users/${project.author.username}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-2.5 rounded-md py-1 pr-2 transition-colors hover:bg-accent/60"
+                            >
+                              {project.author.avatarPath ? (
+                                <img
+                                  src={getThumbUrl(project.author.avatarPath)}
+                                  alt=""
+                                  className="h-8 w-8 shrink-0 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted">
+                                  <User className="h-4 w-4" />
+                                </span>
+                              )}
+                              <div className="min-w-0 text-left">
+                                <div className="truncate text-sm font-medium">{authorName}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {new Date(post.createdAt).toLocaleString('ru-RU')}
+                                </div>
+                              </div>
+                            </Link>
+                          </div>
+
+                          {project.viewerState.isAuthor &&
+                            !user?.isBanned &&
+                            project.publicationStatus !== 'blocked' && (
+                              <div
+                                className="relative shrink-0"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    setOpenMenuPostId(menuOpen ? null : post.id)
+                                  }
+                                  aria-label="Меню публикации"
+                                >
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                                {menuOpen && (
+                                  <div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border bg-card p-1 shadow-lg">
+                                    <button
+                                      type="button"
+                                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                                      onClick={() => {
+                                        setOpenMenuPostId(null);
+                                        pinPostMutation.mutate(post.id);
+                                      }}
+                                    >
+                                      <Pin className="h-3.5 w-3.5" />
+                                      {post.isPinned ? 'Открепить' : 'Закрепить'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-destructive hover:bg-destructive/10"
+                                      onClick={() => {
+                                        setOpenMenuPostId(null);
+                                        if (window.confirm(`Удалить публикацию «${post.title}»?`)) {
+                                          deletePostMutation.mutate(post.id);
+                                        }
+                                      }}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      Удалить публикацию
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                        </div>
+
+                        <div className="border-t" />
+
+                        <div className="relative max-h-36 overflow-hidden">
+                          <MarkdownContent content={post.content} />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-card to-transparent" />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 pt-1">
+                          <div className="flex items-center gap-4 text-xs">
+                            <button
+                              type="button"
+                              disabled={!user || likePostMutation.isPending}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                likePostMutation.mutate(post.id);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors hover:bg-accent ${
+                                post.isLiked
+                                  ? 'font-semibold text-primary'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              <Heart className="h-4 w-4" />
+                              {post.likesCount}
+                            </button>
+                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                              <MessageSquare className="h-4 w-4" />
+                              {post.commentsCount}
+                            </span>
+                          </div>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(postUrl);
+                            }}
+                          >
+                            Подробнее
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
                   );
                 })
               )}
-            </CardContent>
-          </Card>
-        </aside>
+            </div>
+          )}
+
+          {activeTab === 'faq' && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Частые вопросы (FAQ)</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {project.faq.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Вопросы пока не добавлены.</p>
+                ) : (
+                  project.faq.map((item) => (
+                    <div key={item.id} className="rounded-lg border p-3">
+                      <div className="font-medium">{item.question}</div>
+                      <p className="mt-1 text-sm text-muted-foreground">{item.answer}</p>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {activeTab === 'comments' && (
+            <CommentsSection
+              projectId={project.id}
+              commentsEnabled={project.commentsEnabled}
+              repliesEnabled={project.repliesEnabled}
+              publicationStatus={project.publicationStatus}
+            />
+          )}
+        </div>
       </div>
+
+      {showPledgeForm && isActivePublished && (
+        <PledgeModal
+          project={project}
+          isGuest={!user}
+          onClose={() => setShowPledgeForm(false)}
+          onSuccess={(message) => {
+            setPledgeMsg(message);
+            setShowPledgeForm(false);
+          }}
+        />
+      )}
     </div>
   );
 }

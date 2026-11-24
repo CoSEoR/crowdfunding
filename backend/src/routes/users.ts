@@ -7,8 +7,14 @@ import { requireAuth } from '../middleware/auth.js';
 export const usersRouter = Router();
 
 const updateProfileSchema = z.object({
-  displayName: z.string().trim().max(100).nullable().optional(),
-  bio: z.string().trim().max(2000).nullable().optional(),
+  displayName: z
+    .string()
+    .trim()
+    .max(50, 'Отображаемое имя не должно превышать 50 символов')
+    .nullable()
+    .optional(),
+  avatarPath: z.string().trim().max(500).nullable().optional(),
+  bio: z.string().trim().max(2000, 'Описание не должно превышать 2000 символов').nullable().optional(),
   socialLinks: z
     .array(
       z.object({
@@ -74,12 +80,17 @@ usersRouter.get(
               id: true,
               title: true,
               slug: true,
+              shortDescription: true,
               coverPath: true,
               fundingStatus: true,
               publicationStatus: true,
               collectedAmount: true,
               goalAmount: true,
+              supportersCount: true,
               deadline: true,
+              author: {
+                select: { id: true, username: true, displayName: true, avatarPath: true },
+              },
             },
           },
         },
@@ -94,9 +105,17 @@ usersRouter.get(
               id: true,
               title: true,
               slug: true,
+              shortDescription: true,
               coverPath: true,
               fundingStatus: true,
               publicationStatus: true,
+              collectedAmount: true,
+              goalAmount: true,
+              supportersCount: true,
+              deadline: true,
+              author: {
+                select: { id: true, username: true, displayName: true, avatarPath: true },
+              },
             },
           },
         },
@@ -118,6 +137,9 @@ usersRouter.get(
               deadline: true,
               fundingStatus: true,
               publicationStatus: true,
+              author: {
+                select: { id: true, username: true, displayName: true, avatarPath: true },
+              },
             },
           },
         },
@@ -133,6 +155,12 @@ usersRouter.get(
               displayName: true,
               avatarPath: true,
               bio: true,
+              settings: { select: { achievementsHidden: true } },
+              showcase: {
+                include: { achievement: true },
+                orderBy: { position: 'asc' },
+                take: 2,
+              },
             },
           },
         },
@@ -154,6 +182,9 @@ usersRouter.get(
               deadline: true,
               fundingStatus: true,
               publicationStatus: true,
+              author: {
+                select: { id: true, username: true, displayName: true, avatarPath: true },
+              },
             },
           },
         },
@@ -168,7 +199,16 @@ usersRouter.get(
       pledges,
       rewardOrders,
       followedProjects: followedProjects.map((f) => f.project),
-      followingAuthors: followingAuthors.map((f) => f.followed),
+      followingAuthors: followingAuthors.map((f) => ({
+        id: f.followed.id,
+        username: f.followed.username,
+        displayName: f.followed.displayName,
+        avatarPath: f.followed.avatarPath,
+        bio: f.followed.bio,
+        showcase: f.followed.settings?.achievementsHidden
+          ? []
+          : f.followed.showcase.map((s) => s.achievement),
+      })),
       bookmarks: bookmarks.map((b) => b.project),
     });
   }),
@@ -180,18 +220,20 @@ usersRouter.patch(
   asyncHandler(async (req, res) => {
     const parsed = updateProfileSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные данные профиля', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные профиля';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const userId = req.currentUser!.id;
-    const { displayName, bio, socialLinks, settings } = parsed.data;
+    const { displayName, avatarPath, bio, socialLinks, settings } = parsed.data;
 
     const updated = await prisma.$transaction(async (tx) => {
-      if (displayName !== undefined || bio !== undefined) {
+      if (displayName !== undefined || avatarPath !== undefined || bio !== undefined) {
         await tx.user.update({
           where: { id: userId },
           data: {
             ...(displayName !== undefined ? { displayName: displayName || null } : {}),
+            ...(avatarPath !== undefined ? { avatarPath: avatarPath || null } : {}),
             ...(bio !== undefined ? { bio: bio || null } : {}),
           },
         });
@@ -216,7 +258,7 @@ usersRouter.patch(
           where: { userId },
           create: {
             userId,
-            supportedProjectsPublic: settings.supportedProjectsPublic ?? false,
+            supportedProjectsPublic: settings.supportedProjectsPublic ?? true,
             achievementsHidden: settings.achievementsHidden ?? false,
             allProjectCommentNotificationsDisabled:
               settings.allProjectCommentNotificationsDisabled ?? false,
@@ -291,6 +333,9 @@ usersRouter.get(
             fundingStatus: true,
             publicationStatus: true,
             createdAt: true,
+            author: {
+              select: { id: true, username: true, displayName: true, avatarPath: true },
+            },
           },
         },
         achievements: {
@@ -309,7 +354,7 @@ usersRouter.get(
       throw new AppError(404, 'USER_NOT_FOUND', 'Пользователь не найден');
     }
 
-    const blogPosts = await prisma.blogPost.findMany({
+    const blogPostsRaw = await prisma.blogPost.findMany({
       where: {
         project: {
           authorId: user.id,
@@ -319,62 +364,81 @@ usersRouter.get(
       include: {
         project: { select: { id: true, title: true, slug: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
       take: 20,
     });
 
-    let supportedProjects: Array<{
+    let likedPostIds = new Set<string>();
+    if (req.currentUser && blogPostsRaw.length > 0) {
+      const likes = await prisma.blogPostLike.findMany({
+        where: {
+          userId: req.currentUser.id,
+          blogPostId: { in: blogPostsRaw.map((p) => p.id) },
+        },
+        select: { blogPostId: true },
+      });
+      likedPostIds = new Set(likes.map((l) => l.blogPostId));
+    }
+
+    const blogPosts = blogPostsRaw.map((p) => ({
+      ...p,
+      isLiked: likedPostIds.has(p.id),
+    }));
+
+    type SupportedProjectCard = {
       id: string;
       title: string;
       slug: string;
+      shortDescription: string;
       coverPath: string | null;
+      goalAmount: unknown;
+      collectedAmount: unknown;
+      supportersCount: number;
+      deadline: Date;
       fundingStatus: string;
-    }> = [];
+      author: {
+        id: string;
+        username: string;
+        displayName: string | null;
+        avatarPath: string | null;
+      };
+    };
+
+    let supportedProjects: SupportedProjectCard[] = [];
 
     if (user.settings?.supportedProjectsPublic) {
+      const projectSelect = {
+        id: true,
+        title: true,
+        slug: true,
+        shortDescription: true,
+        coverPath: true,
+        goalAmount: true,
+        collectedAmount: true,
+        supportersCount: true,
+        deadline: true,
+        fundingStatus: true,
+        publicationStatus: true,
+        author: {
+          select: { id: true, username: true, displayName: true, avatarPath: true },
+        },
+      };
+
       const [pledgeProjects, orderProjects] = await Promise.all([
         prisma.pledge.findMany({
           where: { userId: user.id, status: { in: ['pending', 'confirmed'] } },
-          select: {
-            project: {
-              select: {
-                id: true,
-                title: true,
-                slug: true,
-                coverPath: true,
-                fundingStatus: true,
-                publicationStatus: true,
-              },
-            },
-          },
+          select: { project: { select: projectSelect } },
         }),
         prisma.rewardOrder.findMany({
           where: { userId: user.id, status: { in: ['pending', 'confirmed'] } },
-          select: {
-            project: {
-              select: {
-                id: true,
-                title: true,
-                slug: true,
-                coverPath: true,
-                fundingStatus: true,
-                publicationStatus: true,
-              },
-            },
-          },
+          select: { project: { select: projectSelect } },
         }),
       ]);
 
-      const map = new Map<string, (typeof supportedProjects)[number]>();
+      const map = new Map<string, SupportedProjectCard>();
       for (const item of [...pledgeProjects, ...orderProjects]) {
         if (item.project.publicationStatus === 'published' && !map.has(item.project.id)) {
-          map.set(item.project.id, {
-            id: item.project.id,
-            title: item.project.title,
-            slug: item.project.slug,
-            coverPath: item.project.coverPath,
-            fundingStatus: item.project.fundingStatus,
-          });
+          map.set(item.project.id, item.project);
         }
       }
       supportedProjects = Array.from(map.values());

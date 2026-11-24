@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, Compass, LogOut, PlusCircle, Rss, ShieldAlert, User } from 'lucide-react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, CheckCheck, Compass, PlusCircle, Rss, ShieldAlert, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import {
   useMarkAllNotificationsRead,
@@ -9,10 +9,12 @@ import {
 } from '@/hooks/useNotificationsAndAchievements';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { getThumbUrl } from '@/lib/utils';
 
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [notifOpen, setNotifOpen] = useState(false);
 
   const notifQuery = useNotifications(Boolean(user));
@@ -23,10 +25,17 @@ export function Layout() {
   const unreadCount = notifQuery.data?.unreadCount ?? 0;
   const moderationTargetsCount = notifQuery.data?.moderationTargetsCount ?? 0;
 
-  const handleLogout = async () => {
-    await logout.mutateAsync();
-    navigate('/');
-  };
+  const mobileTabs = [
+    { to: '/projects', label: 'Каталог', icon: Compass, active: location.pathname.startsWith('/projects') && location.pathname !== '/projects/new' },
+    { to: user ? '/feed' : '/login', label: 'Лента', icon: Rss, active: location.pathname === '/feed' },
+    {
+      to: user ? (user.isBanned ? '/cabinet' : '/projects/new') : '/login',
+      label: 'Создать',
+      icon: PlusCircle,
+      active: location.pathname === '/projects/new',
+    },
+    { to: user ? '/cabinet' : '/login', label: 'Кабинет', icon: User, active: location.pathname === '/cabinet' },
+  ];
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -82,6 +91,19 @@ export function Layout() {
           <div className="flex items-center gap-2">
             {user ? (
               <>
+                {isStaff && (
+                  <Link to="/moderation" className="sm:hidden relative" title="Модерация">
+                    <Button variant="ghost" size="icon">
+                      <ShieldAlert className="h-4 w-4" />
+                      {moderationTargetsCount > 0 && (
+                        <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">
+                          {moderationTargetsCount}
+                        </span>
+                      )}
+                    </Button>
+                  </Link>
+                )}
+
                 <div className="relative">
                   <Button
                     variant="ghost"
@@ -99,7 +121,7 @@ export function Layout() {
                   </Button>
 
                   {notifOpen && (
-                    <div className="absolute right-0 mt-2 w-80 rounded-xl border bg-card p-3 shadow-lg z-50">
+                    <div className="fixed inset-x-3 top-16 z-50 rounded-xl border bg-card p-3 shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80">
                       <div className="flex items-center justify-between border-b pb-2">
                         <span className="text-sm font-semibold">Уведомления</span>
                         {unreadCount > 0 && (
@@ -119,12 +141,17 @@ export function Layout() {
                           </p>
                         ) : (
                           notifQuery.data.notifications.slice(0, 8).map((n) => (
-                            <div
+                            <button
                               key={n.id}
+                              type="button"
                               onClick={() => {
                                 if (!n.isRead) markReadMutation.mutate(n.id);
+                                setNotifOpen(false);
+                                if (n.link) {
+                                  navigate(n.link);
+                                }
                               }}
-                              className={`cursor-pointer rounded-lg border p-2 text-xs transition-colors ${
+                              className={`block w-full cursor-pointer rounded-lg border p-2 text-left text-xs transition-colors hover:bg-accent/60 ${
                                 n.isRead ? 'bg-background text-muted-foreground' : 'bg-accent/50 font-medium'
                               }`}
                             >
@@ -132,7 +159,7 @@ export function Layout() {
                               <p className="mt-1 text-[10px] text-muted-foreground">
                                 {new Date(n.createdAt).toLocaleString('ru-RU')}
                               </p>
-                            </div>
+                            </button>
                           ))
                         )}
                       </div>
@@ -149,23 +176,22 @@ export function Layout() {
                   )}
                 </div>
 
-                <Link to="/cabinet">
+                <Link to="/cabinet" className="hidden sm:inline-flex">
                   <Button variant="outline" size="sm" className="gap-1.5">
-                    <User className="h-4 w-4" />
+                    {user.avatarPath ? (
+                      <img
+                        src={getThumbUrl(user.avatarPath)}
+                        alt=""
+                        className="h-5 w-5 rounded-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-4 w-4" />
+                    )}
                     <span className="max-w-[140px] truncate">
                       {user.displayName || user.username}
                     </span>
                   </Button>
                 </Link>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleLogout}
-                  disabled={logout.isPending}
-                  title="Выйти"
-                >
-                  <LogOut className="h-4 w-4" />
-                </Button>
               </>
             ) : (
               <>
@@ -190,13 +216,34 @@ export function Layout() {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-20 sm:pb-6">
         <Outlet />
       </main>
 
-      <footer className="border-t py-6 text-center text-xs text-muted-foreground">
+      <footer className="hidden border-t py-6 text-center text-xs text-muted-foreground sm:block">
         Демонстрационная краудфандинговая платформа · Реальные платежи не выполняются
       </footer>
+
+      <nav
+        aria-label="Мобильная навигация"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t bg-background/95 backdrop-blur sm:hidden"
+      >
+        {mobileTabs.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <Link
+              key={tab.label}
+              to={tab.to}
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] transition-colors ${
+                tab.active ? 'font-semibold text-primary' : 'text-muted-foreground'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{tab.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

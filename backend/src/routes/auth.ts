@@ -20,15 +20,23 @@ const authLimiter = rateLimit({
   },
 });
 
+const USERNAME_MIN_LENGTH = 3;
+const DISPLAY_NAME_MAX_LENGTH = 50;
+
 const registerSchema = z.object({
-  email: z.string().trim().email('Некорректный email').max(255),
+  email: z.string().trim().email('Некорректный email').max(255, 'Email не должен превышать 255 символов'),
   username: z
     .string()
     .trim()
-    .min(3, 'Username должен содержать минимум 3 символа')
+    .min(USERNAME_MIN_LENGTH, `Username должен содержать минимум ${USERNAME_MIN_LENGTH} символа`)
     .max(40, 'Username не должен превышать 40 символов')
     .regex(/^[a-zA-Z0-9_]+$/, 'Username может содержать только латинские буквы, цифры и _'),
-  displayName: z.string().trim().min(1).max(100).optional(),
+  displayName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(DISPLAY_NAME_MAX_LENGTH, `Отображаемое имя не должно превышать ${DISPLAY_NAME_MAX_LENGTH} символов`)
+    .optional(),
   password: z.string().min(8, 'Пароль должен содержать минимум 8 символов').max(128),
 });
 
@@ -37,13 +45,50 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Введите пароль'),
 });
 
+authRouter.get(
+  '/username-available',
+  asyncHandler(async (req, res) => {
+    const raw = typeof req.query.username === 'string' ? req.query.username.trim() : '';
+    const username = raw.toLowerCase();
+
+    if (username.length < USERNAME_MIN_LENGTH) {
+      res.json({
+        available: false,
+        reason: 'too_short',
+        message: `Не менее ${USERNAME_MIN_LENGTH} символов`,
+      });
+      return;
+    }
+    if (username.length > 40 || !/^[a-z0-9_]+$/.test(username)) {
+      res.json({
+        available: false,
+        reason: 'invalid',
+        message: 'Только латинские буквы, цифры и _ (до 40 символов)',
+      });
+      return;
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { username },
+      select: { id: true },
+    });
+
+    res.json(
+      existing
+        ? { available: false, reason: 'taken', message: 'Занят' }
+        : { available: true, reason: null, message: 'Доступен' },
+    );
+  }),
+);
+
 authRouter.post(
   '/register',
   authLimiter,
   asyncHandler(async (req, res) => {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные данные регистрации', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные регистрации';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const email = parsed.data.email.toLowerCase();

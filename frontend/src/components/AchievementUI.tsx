@@ -261,7 +261,7 @@ export function AchievementGridCard({
             disabled={!inShowcase && !canSelectShowcase}
             onClick={onToggleShowcase}
           >
-            {inShowcase ? 'На витрине' : 'На витрину'}
+            {inShowcase ? 'Закреплено' : 'Закрепить'}
           </Button>
         )}
       </div>

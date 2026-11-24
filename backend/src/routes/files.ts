@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import sharp from 'sharp';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { requireAuth } from '../middleware/auth.js';
 export const filesRouter = Router();
 
 const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || './uploads');
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB input limit before WebP compression
 
 const ALLOWED_PURPOSES = new Set([
   'avatar',
@@ -30,7 +31,6 @@ const ALLOWED_MIME_EXT: Record<string, string[]> = {
 function detectImageType(buf: Buffer): { mime: string; ext: string } | null {
   if (buf.length < 12) return null;
 
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
     buf[0] === 0x89 &&
     buf[1] === 0x50 &&
@@ -44,18 +44,15 @@ function detectImageType(buf: Buffer): { mime: string; ext: string } | null {
     return { mime: 'image/png', ext: '.png' };
   }
 
-  // JPEG: FF D8 FF
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
     return { mime: 'image/jpeg', ext: '.jpg' };
   }
 
-  // GIF: GIF87a or GIF89a
   const header6 = buf.subarray(0, 6).toString('ascii');
   if (header6 === 'GIF87a' || header6 === 'GIF89a') {
     return { mime: 'image/gif', ext: '.gif' };
   }
 
-  // WEBP: RIFF....WEBP
   if (
     buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
     buf.subarray(8, 12).toString('ascii') === 'WEBP'
@@ -115,21 +112,61 @@ filesRouter.post(
 
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
 
-    const storedName = `${crypto.randomUUID()}${detected.ext}`;
-    const targetPath = path.join(UPLOAD_DIR, storedName);
-    await fs.writeFile(targetPath, file.buffer);
+    const baseId = crypto.randomUUID();
+    const fullStoredName = `${baseId}.webp`;
+    const thumbStoredName = `${baseId}-thumb.webp`;
+    const fullDiskPath = path.join(UPLOAD_DIR, fullStoredName);
+    const thumbDiskPath = path.join(UPLOAD_DIR, thumbStoredName);
 
-    const publicPath = `/uploads/${storedName}`;
+    const isGif = detected.mime === 'image/gif';
+
+    let fullBuffer: Buffer;
+    let thumbBuffer: Buffer;
+
+    if (purpose === 'avatar') {
+      fullBuffer = await sharp(file.buffer)
+        .rotate()
+        .resize(512, 512, { fit: 'cover', withoutEnlargement: true })
+        .webp({ quality: 86, effort: 4 })
+        .toBuffer();
+
+      thumbBuffer = await sharp(file.buffer)
+        .rotate()
+        .resize(128, 128, { fit: 'cover' })
+        .webp({ quality: 80, effort: 4 })
+        .toBuffer();
+    } else {
+      fullBuffer = await sharp(file.buffer, { animated: isGif })
+        .rotate()
+        .resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 84, effort: 4 })
+        .toBuffer();
+
+      thumbBuffer = await sharp(file.buffer, { animated: isGif })
+        .rotate()
+        .resize(640, 640, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 78, effort: 4 })
+        .toBuffer();
+    }
+
+    await Promise.all([
+      fs.writeFile(fullDiskPath, fullBuffer),
+      fs.writeFile(thumbDiskPath, thumbBuffer),
+    ]);
+
+    const publicPath = `/uploads/${fullStoredName}`;
+    const publicThumbPath = `/uploads/${thumbStoredName}`;
 
     const media = await prisma.mediaFile.create({
       data: {
         ownerId: req.currentUser!.id,
         purpose,
-        originalName: path.basename(file.originalname).slice(0, 255) || storedName,
-        storedName,
+        originalName: path.basename(file.originalname).slice(0, 255) || fullStoredName,
+        storedName: fullStoredName,
         filePath: publicPath,
-        mimeType: detected.mime,
-        fileSize: BigInt(file.size),
+        thumbPath: publicThumbPath,
+        mimeType: 'image/webp',
+        fileSize: BigInt(fullBuffer.length),
       },
     });
 
@@ -138,6 +175,7 @@ filesRouter.post(
         id: media.id,
         purpose: media.purpose,
         filePath: media.filePath,
+        thumbPath: media.thumbPath,
         mimeType: media.mimeType,
         fileSize: Number(media.fileSize),
       },
@@ -163,6 +201,12 @@ filesRouter.delete(
 
     const diskPath = path.join(UPLOAD_DIR, media.storedName);
     await fs.unlink(diskPath).catch(() => undefined);
+
+    if (media.thumbPath) {
+      const thumbName = path.basename(media.thumbPath);
+      await fs.unlink(path.join(UPLOAD_DIR, thumbName)).catch(() => undefined);
+    }
+
     await prisma.mediaFile.delete({ where: { id: media.id } });
 
     res.json({ ok: true });

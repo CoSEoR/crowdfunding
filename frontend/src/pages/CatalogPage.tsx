@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useCatalogProjects } from '@/hooks/useProjects';
 import { Input } from '@/components/ui/input';
+import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { Button } from '@/components/ui/button';
 import { ProjectCard } from '@/components/ProjectCard';
 
@@ -39,6 +40,7 @@ export function CatalogPage() {
   const [collectedMin, setCollectedMin] = useState('');
   const [collectedMax, setCollectedMax] = useState('');
   const [page, setPage] = useState(1);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const { data, isLoading } = useCatalogProjects({
     q: q || undefined,
@@ -79,125 +81,171 @@ export function CatalogPage() {
         </form>
       </div>
 
+      <div className="lg:hidden">
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full gap-2"
+          onClick={() => setMobileFiltersOpen(true)}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          Сортировка и фильтр
+        </Button>
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-        <aside className="space-y-5 rounded-xl border bg-card p-4 h-fit">
-          <div className="space-y-2">
-            <label className="text-sm font-semibold">Сортировка</label>
-            <select
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-              value={sort}
-              onChange={(e) => {
+        <aside
+          className={
+            mobileFiltersOpen
+              ? 'fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-background p-4 lg:static lg:inset-auto lg:z-auto lg:block lg:h-fit lg:rounded-xl lg:border lg:bg-card lg:p-4'
+              : 'hidden h-fit space-y-5 rounded-xl border bg-card p-4 lg:block'
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex items-center justify-between border-b pb-3 lg:hidden">
+              <span className="text-base font-semibold">Сортировка и фильтр</span>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                aria-label="Закрыть фильтры"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold">Сортировка</label>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={sort}
+                onChange={(e) => {
+                  setPage(1);
+                  setSort(e.target.value);
+                }}
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-sm font-semibold">Статус сбора</div>
+              {STATUS_OPTIONS.map((opt) => (
+                <label key={opt.value} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={status.includes(opt.value)}
+                    onChange={() => toggleItem(status, opt.value, setStatus)}
+                  />
+                  {opt.label}
+                </label>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-sm font-semibold">Процент сбора</div>
+              {PROGRESS_OPTIONS.map((opt) => (
+                <label key={opt.value} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={progress.includes(opt.value)}
+                    onChange={() => toggleItem(progress, opt.value, setProgress)}
+                  />
+                  {opt.label}
+                </label>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-sm font-semibold">Целевая сумма (₽)</div>
+              <div className="grid grid-cols-2 gap-2">
+                <FormattedNumberInput
+                  min={0}
+                  step={1000}
+                  placeholder="От"
+                  value={goalMin}
+                  onValueChange={(val) => {
+                    setPage(1);
+                    setGoalMin(val);
+                  }}
+                />
+                <FormattedNumberInput
+                  min={0}
+                  step={1000}
+                  placeholder="До"
+                  value={goalMax}
+                  onValueChange={(val) => {
+                    setPage(1);
+                    setGoalMax(val);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-sm font-semibold">Собранная сумма (₽)</div>
+              <div className="grid grid-cols-2 gap-2">
+                <FormattedNumberInput
+                  min={0}
+                  step={1000}
+                  placeholder="От"
+                  value={collectedMin}
+                  onValueChange={(val) => {
+                    setPage(1);
+                    setCollectedMin(val);
+                  }}
+                />
+                <FormattedNumberInput
+                  min={0}
+                  step={1000}
+                  placeholder="До"
+                  value={collectedMax}
+                  onValueChange={(val) => {
+                    setPage(1);
+                    setCollectedMax(val);
+                  }}
+                />
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => {
+                setSearchInput('');
+                setQ('');
+                setSort('relevant');
+                setStatus(['active', 'overfunded']);
+                setProgress([]);
+                setGoalMin('');
+                setGoalMax('');
+                setCollectedMin('');
+                setCollectedMax('');
                 setPage(1);
-                setSort(e.target.value);
               }}
             >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              Сбросить фильтры
+            </Button>
           </div>
 
-          <div className="space-y-2">
-            <div className="text-sm font-semibold">Статус сбора</div>
-            {STATUS_OPTIONS.map((opt) => (
-              <label key={opt.value} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={status.includes(opt.value)}
-                  onChange={() => toggleItem(status, opt.value, setStatus)}
-                />
-                {opt.label}
-              </label>
-            ))}
+          <div className="mt-6 border-t pt-4 lg:hidden">
+            <Button
+              type="button"
+              className="w-full"
+              onClick={() => setMobileFiltersOpen(false)}
+            >
+              Смотреть результаты
+            </Button>
           </div>
-
-          <div className="space-y-2">
-            <div className="text-sm font-semibold">Процент сбора</div>
-            {PROGRESS_OPTIONS.map((opt) => (
-              <label key={opt.value} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={progress.includes(opt.value)}
-                  onChange={() => toggleItem(progress, opt.value, setProgress)}
-                />
-                {opt.label}
-              </label>
-            ))}
-          </div>
-
-          <div className="space-y-2">
-            <div className="text-sm font-semibold">Целевая сумма (₽)</div>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                type="number"
-                placeholder="От"
-                value={goalMin}
-                onChange={(e) => {
-                  setPage(1);
-                  setGoalMin(e.target.value);
-                }}
-              />
-              <Input
-                type="number"
-                placeholder="До"
-                value={goalMax}
-                onChange={(e) => {
-                  setPage(1);
-                  setGoalMax(e.target.value);
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="text-sm font-semibold">Собранная сумма (₽)</div>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                type="number"
-                placeholder="От"
-                value={collectedMin}
-                onChange={(e) => {
-                  setPage(1);
-                  setCollectedMin(e.target.value);
-                }}
-              />
-              <Input
-                type="number"
-                placeholder="До"
-                value={collectedMax}
-                onChange={(e) => {
-                  setPage(1);
-                  setCollectedMax(e.target.value);
-                }}
-              />
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full"
-            onClick={() => {
-              setSearchInput('');
-              setQ('');
-              setSort('relevant');
-              setStatus(['active', 'overfunded']);
-              setProgress([]);
-              setGoalMin('');
-              setGoalMax('');
-              setCollectedMin('');
-              setCollectedMax('');
-              setPage(1);
-            }}
-          >
-            Сбросить фильтры
-          </Button>
         </aside>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {isLoading ? (
             <div className="py-12 text-center text-muted-foreground">Загрузка каталога...</div>
           ) : !data?.items.length ? (

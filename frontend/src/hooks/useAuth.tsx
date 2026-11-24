@@ -18,6 +18,15 @@ export interface UserSettings {
   allProjectCommentNotificationsDisabled: boolean;
 }
 
+export function useCheckUsername() {
+  return useMutation({
+    mutationFn: (username: string) =>
+      apiFetch<{ available: boolean; reason: string | null; message: string }>(
+        `/api/auth/username-available?username=${encodeURIComponent(username)}`,
+      ),
+  });
+}
+
 export function useAuth() {
   const queryClient = useQueryClient();
 

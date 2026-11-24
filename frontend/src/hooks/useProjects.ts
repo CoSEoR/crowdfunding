@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, ApiError } from '@/lib/api';
 
 export interface ProjectSummary {
   id: string;
@@ -38,7 +38,7 @@ export interface ProjectDetail extends ProjectSummary {
     bio: string | null;
     isBanned: boolean;
   };
-  images: Array<{ id: string; filePath: string; position: number }>;
+  images: Array<{ id: string; filePath: string; mediaType: 'image' | 'video'; position: number }>;
   stages: Array<{ id: string; title: string; description: string | null; position: number }>;
   faq: Array<{ id: string; question: string; answer: string; position: number }>;
   rewardItems: Array<{
@@ -75,10 +75,17 @@ export interface CatalogFilters {
   page?: number;
 }
 
+export const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024;
+export const MAX_UPLOAD_SIZE_MESSAGE =
+  'Файл слишком большой. Максимальный размер изображения — 10 МБ.';
+
 export async function uploadImageFile(
   file: File,
   purpose: 'avatar' | 'project_cover' | 'project_image' | 'reward_image' | 'markdown_image',
 ) {
+  if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+    throw new ApiError(413, 'FILE_TOO_LARGE', MAX_UPLOAD_SIZE_MESSAGE);
+  }
   const formData = new FormData();
   formData.append('file', file);
   formData.append('purpose', purpose);
@@ -189,7 +196,7 @@ export interface ProjectDraft {
   deadline: string | null;
   commentsEnabled: boolean;
   repliesEnabled: boolean;
-  images: string[];
+  images: Array<string | { filePath: string; mediaType: 'image' | 'video' }>;
   stages: Array<{ title: string; description?: string | null }>;
   faq: Array<{ question: string; answer: string }>;
   updatedAt: string;

@@ -5,8 +5,11 @@ export interface FeedPost {
   id: string;
   title: string;
   slug: string;
+  content: string;
+  isPinned: boolean;
   likesCount: number;
   commentsCount: number;
+  isLiked?: boolean;
   createdAt: string;
   project: {
     id: string;

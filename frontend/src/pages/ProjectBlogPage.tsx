@@ -15,6 +15,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { FieldLabelWithCounter } from '@/components/ui/char-counter';
+
+const POST_TITLE_MAX_LENGTH = 250;
 
 export function ProjectBlogPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -49,6 +52,14 @@ export function ProjectBlogPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrMsg(null);
+    if (title.trim().length < 2) {
+      setErrMsg('Заголовок публикации должен содержать минимум 2 символа');
+      return;
+    }
+    if (title.trim().length > POST_TITLE_MAX_LENGTH) {
+      setErrMsg(`Заголовок публикации не должен превышать ${POST_TITLE_MAX_LENGTH} символов`);
+      return;
+    }
     try {
       await createMutation.mutateAsync({ title, content, isPinned });
       setTitle('');
@@ -83,13 +94,21 @@ export function ProjectBlogPage() {
             <CardTitle>Создать публикацию</CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleCreate} className="space-y-4">
-              <Input
-                placeholder="Заголовок публикации"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
+            <form onSubmit={handleCreate} noValidate className="space-y-4">
+              <div className="space-y-1.5">
+                <FieldLabelWithCounter
+                  label="Заголовок публикации"
+                  htmlFor="blog-post-title"
+                  currentLength={title.length}
+                  maxLength={POST_TITLE_MAX_LENGTH}
+                />
+                <Input
+                  id="blog-post-title"
+                  placeholder="Заголовок публикации"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </div>
               <div className="space-y-2">
                 <div className="flex justify-end">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1 text-xs hover:bg-accent">
@@ -100,9 +119,17 @@ export function ProjectBlogPage() {
                       className="hidden"
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
+                        e.target.value = '';
                         if (!f) return;
-                        const res = await uploadImageFile(f, 'markdown_image');
-                        setContent((prev) => `${prev}\n\n![Изображение](${res.file.filePath})\n`);
+                        setErrMsg(null);
+                        try {
+                          const res = await uploadImageFile(f, 'markdown_image');
+                          setContent((prev) => `${prev}\n\n![Изображение](${res.file.filePath})\n`);
+                        } catch (err) {
+                          setErrMsg(
+                            err instanceof ApiError ? err.message : 'Не удалось загрузить изображение',
+                          );
+                        }
                       }}
                     />
                   </label>

@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom';
-import { Clock, Users } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Clock, User, Users } from 'lucide-react';
 import type { ProjectSummary } from '@/hooks/useProjects';
+import { getThumbUrl } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
@@ -21,19 +22,34 @@ export function getTimeLeftLabel(deadlineIso: string, fundingStatus: string) {
   return `Осталось ${days} дн.`;
 }
 
-export function ProjectCard({ project }: { project: ProjectSummary }) {
+export function ProjectCard({
+  project,
+  compact = false,
+}: {
+  project: ProjectSummary;
+  compact?: boolean;
+}) {
+  const navigate = useNavigate();
   const collected = Number(project.collectedAmount);
   const goal = Number(project.goalAmount);
   const pct = goal > 0 ? Math.round((collected / goal) * 100) : 0;
   const barWidth = Math.min(100, Math.max(0, pct));
+  const authorName = project.author.displayName || project.author.username;
 
   return (
-    <Card className="flex flex-col overflow-hidden transition-shadow hover:shadow-md">
-      <Link to={`/projects/${project.slug}`} className="block aspect-video bg-muted">
+    <Card
+      onClick={!compact ? () => navigate(`/projects/${project.slug}`) : undefined}
+      className={`flex flex-col overflow-hidden transition-shadow ${
+        !compact ? 'cursor-pointer hover:shadow-md' : ''
+      }`}
+    >
+      <div className="aspect-[16/9] w-full shrink-0 overflow-hidden bg-muted">
         {project.coverPath ? (
           <img
-            src={project.coverPath}
+            src={getThumbUrl(project.coverPath)}
             alt={project.title}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
           />
         ) : (
@@ -41,16 +57,22 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
             Без обложки
           </div>
         )}
-      </Link>
-      <CardContent className="flex flex-1 flex-col justify-between gap-3 p-4">
-        <div className="space-y-1.5">
+      </div>
+
+      <CardContent className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex items-start justify-between gap-2">
-            <Link
-              to={`/projects/${project.slug}`}
-              className="line-clamp-2 font-semibold leading-snug hover:underline"
-            >
-              {project.title}
-            </Link>
+            {compact ? (
+              <span className="line-clamp-2 font-semibold leading-snug">{project.title}</span>
+            ) : (
+              <Link
+                to={`/projects/${project.slug}`}
+                onClick={(e) => e.stopPropagation()}
+                className="line-clamp-2 font-semibold leading-snug hover:underline"
+              >
+                {project.title}
+              </Link>
+            )}
             {project.fundingStatus !== 'active' && (
               <Badge
                 variant={project.fundingStatus === 'successful' ? 'default' : 'secondary'}
@@ -60,13 +82,46 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
               </Badge>
             )}
           </div>
-          <p className="line-clamp-2 text-xs text-muted-foreground">{project.shortDescription}</p>
-          <p className="text-xs text-muted-foreground">
-            Автор:{' '}
-            <Link to={`/users/${project.author.username}`} className="hover:underline">
-              {project.author.displayName || project.author.username}
+
+          {!compact && (
+            <p className="line-clamp-2 text-xs text-muted-foreground">{project.shortDescription}</p>
+          )}
+
+          {compact ? (
+            <div className="flex items-center gap-2 pt-0.5 text-xs text-muted-foreground">
+              {project.author.avatarPath ? (
+                <img
+                  src={getThumbUrl(project.author.avatarPath)}
+                  alt=""
+                  className="h-6 w-6 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted">
+                  <User className="h-3.5 w-3.5" />
+                </span>
+              )}
+              <span className="truncate">{authorName}</span>
+            </div>
+          ) : (
+            <Link
+              to={`/users/${project.author.username}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex w-full items-center gap-2 rounded-md py-1 text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            >
+              {project.author.avatarPath ? (
+                <img
+                  src={getThumbUrl(project.author.avatarPath)}
+                  alt=""
+                  className="h-6 w-6 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted">
+                  <User className="h-3.5 w-3.5" />
+                </span>
+              )}
+              <span className="truncate font-medium">{authorName}</span>
             </Link>
-          </p>
+          )}
         </div>
 
         <div className="space-y-2 pt-2">

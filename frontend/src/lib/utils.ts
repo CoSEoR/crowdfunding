@@ -23,3 +23,11 @@ export function generateUUID(): string {
     return v.toString(16);
   });
 }
+
+export function getThumbUrl(filePath: string | null | undefined): string {
+  if (!filePath) return '';
+  if (filePath.startsWith('/uploads/') && filePath.endsWith('.webp') && !filePath.endsWith('-thumb.webp')) {
+    return filePath.replace(/\.webp$/, '-thumb.webp');
+  }
+  return filePath;
+}

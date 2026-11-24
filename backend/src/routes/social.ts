@@ -188,8 +188,20 @@ socialRouter.get(
       prisma.blogPost.count({ where }),
     ]);
 
+    let likedPostIds = new Set<string>();
+    if (items.length > 0) {
+      const likes = await prisma.blogPostLike.findMany({
+        where: {
+          userId,
+          blogPostId: { in: items.map((p) => p.id) },
+        },
+        select: { blogPostId: true },
+      });
+      likedPostIds = new Set(likes.map((l) => l.blogPostId));
+    }
+
     res.json({
-      items,
+      items: items.map((p) => ({ ...p, isLiked: likedPostIds.has(p.id) })),
       pagination: {
         page,
         limit,

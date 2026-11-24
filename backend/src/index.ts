@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import pg from 'pg';
+import multer from 'multer';
 import path from 'node:path';
 import { prisma } from './lib/prisma.js';
 import { AppError } from './lib/errors.js';
@@ -71,7 +72,13 @@ app.use(
 
 app.use(loadCurrentUser);
 
-app.use('/uploads', express.static(UPLOAD_DIR));
+app.use(
+  '/uploads',
+  express.static(UPLOAD_DIR, {
+    maxAge: '30d',
+    immutable: true,
+  }),
+);
 
 app.get('/api/health', async (_req: Request, res: Response) => {
   let dbStatus = 'disconnected';
@@ -104,6 +111,22 @@ app.use('/api', notificationsRouter);
 app.use('/api', moderationRouter);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({
+        error: {
+          code: 'FILE_TOO_LARGE',
+          message: 'Файл слишком большой. Максимальный размер изображения — 10 МБ.',
+        },
+      });
+      return;
+    }
+    res.status(400).json({
+      error: { code: 'UPLOAD_ERROR', message: 'Не удалось загрузить файл' },
+    });
+    return;
+  }
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: {

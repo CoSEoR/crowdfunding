@@ -14,11 +14,19 @@ const createCommentSchema = z.object({
   projectId: z.string().uuid(),
   blogPostId: z.string().uuid().nullable().optional(),
   parentId: z.string().uuid().nullable().optional(),
-  content: z.string().trim().min(1, 'Введите текст комментария').max(4000),
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Введите текст комментария')
+    .max(4000, 'Комментарий не должен превышать 4000 символов'),
 });
 
 const updateCommentSchema = z.object({
-  content: z.string().trim().min(1, 'Введите текст комментария').max(4000),
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Введите текст комментария')
+    .max(4000, 'Комментарий не должен превышать 4000 символов'),
 });
 
 async function assertCanCommentOnProject(
@@ -161,7 +169,8 @@ commentsRouter.post(
   asyncHandler(async (req, res) => {
     const parsed = createCommentSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректные данные комментария', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректные данные комментария';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const { projectId, blogPostId, parentId, content } = parsed.data;
@@ -269,7 +278,8 @@ commentsRouter.patch(
     const id = String(req.params.id);
     const parsed = updateCommentSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Некорректный текст комментария', parsed.error.flatten());
+      const firstMsg = parsed.error.issues[0]?.message || 'Некорректный текст комментария';
+      throw new AppError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
     }
 
     const comment = await prisma.comment.findUnique({

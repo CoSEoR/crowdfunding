@@ -15,7 +15,19 @@ const draftSchema = z.object({
   deadline: z.string().max(40).nullable().optional(),
   commentsEnabled: z.boolean().optional().default(true),
   repliesEnabled: z.boolean().optional().default(true),
-  images: z.array(z.string().trim().max(500)).max(20).optional().default([]),
+  images: z
+    .array(
+      z.union([
+        z.string().trim().max(500),
+        z.object({
+          filePath: z.string().trim().min(1).max(500),
+          mediaType: z.enum(['image', 'video']).default('image'),
+        }),
+      ]),
+    )
+    .max(20)
+    .optional()
+    .default([]),
   stages: z
     .array(
       z.object({

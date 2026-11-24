@@ -133,7 +133,7 @@ model UserSocialLink {
 
 model UserSettings {
   userId                                 String  @id @map("user_id") @db.Uuid
-  supportedProjectsPublic                Boolean @default(false) @map("supported_projects_public")
+  supportedProjectsPublic                Boolean @default(true) @map("supported_projects_public")
   achievementsHidden                     Boolean @default(false) @map("achievements_hidden")
   allProjectCommentNotificationsDisabled Boolean @default(false) @map("all_project_comment_notifications_disabled")
 
@@ -192,6 +192,7 @@ model ProjectImage {
   id        String   @id @default(uuid()) @db.Uuid
   projectId String   @map("project_id") @db.Uuid
   filePath  String   @map("file_path") @db.VarChar(500)
+  mediaType String   @default("image") @map("media_type") @db.VarChar(20)
   position  Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
@@ -598,6 +599,7 @@ model MediaFile {
   originalName String   @map("original_name") @db.VarChar(255)
   storedName   String   @unique @map("stored_name") @db.VarChar(255)
   filePath     String   @map("file_path") @db.VarChar(500)
+  thumbPath    String?  @map("thumb_path") @db.VarChar(500)
   mimeType     String   @map("mime_type") @db.VarChar(100)
   fileSize     BigInt   @map("file_size")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
