@@ -188,13 +188,13 @@ export function ProfilePage() {
                       href={link.url.startsWith('http') ? link.url : undefined}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs hover:bg-accent"
+                      className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs"
                     >
-                      <span>{link.title}</span>
+                      <span className="text-muted-foreground">{link.title}</span>
                       {link.url.startsWith('http') ? (
                         <ExternalLink className="h-3 w-3" />
                       ) : (
-                        <span className="text-muted-foreground">: {link.url}</span>
+                        <span>: {link.url}</span>
                       )}
                     </a>
                   ))}

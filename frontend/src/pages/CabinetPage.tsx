@@ -110,7 +110,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'profile', label: 'Мой профиль' },
   { key: 'my-projects', label: 'Мои проекты' },
   { key: 'supported', label: 'Поддержанные проекты' },
-  { key: 'followed', label: 'Отслеживаемые проекты' },
+  { key: 'followed', label: 'Подписки на проекты' },
   { key: 'following', label: 'Подписки на авторов' },
   { key: 'bookmarks', label: 'Закладки' },
   { key: 'achievements', label: 'Достижения' },
@@ -301,7 +301,7 @@ export function CabinetPage() {
           <p className="text-sm text-muted-foreground">
             @{user.username} ·{' '}
             <Link to={`/users/${user.username}`} className="underline hover:text-foreground">
-              Открыть публичный профиль
+              Посмотреть публичный профиль
             </Link>
           </p>
         </div>
@@ -312,7 +312,7 @@ export function CabinetPage() {
           size="sm"
           onClick={handleLogout}
           disabled={logout.isPending}
-          className="gap-1.5"
+          className="gap-1.5 bg-card"
         >
           <LogOut className="h-4 w-4" />
           Выйти из аккаунта
@@ -348,7 +348,7 @@ export function CabinetPage() {
 
       <div className="md:grid md:grid-cols-[230px_1fr] md:items-start md:gap-6">
         {/* Wide screens: vertical left navigation */}
-        <aside className="hidden md:flex md:flex-col md:gap-1 rounded-xl border bg-card p-2">
+        <aside className="hidden md:sticky md:top-20 md:flex md:flex-col md:gap-1 rounded-xl border bg-card p-2">
           {TABS.map((tab) => (
             <Button
               key={tab.key}
@@ -387,7 +387,7 @@ export function CabinetPage() {
                   <CardHeader>
                     <CardTitle>Настройки профиля и приватности</CardTitle>
                     <CardDescription>
-                      Управляйте отображаемым именем, описанием, контактами и приватностью
+                      Управляйте своими публичными данными
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-5">
@@ -447,7 +447,11 @@ export function CabinetPage() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setAvatarPath(null)}
+                            onClick={() => {
+                              if (window.confirm('Удалить аватар?')) {
+                                setAvatarPath(null);
+                              }
+                            }}
                           >
                             Удалить аватар
                           </Button>
@@ -561,7 +565,7 @@ export function CabinetPage() {
 
                       <div className="flex items-center justify-between gap-4">
                         <label htmlFor="switch-achievements-hidden" className="text-sm">
-                          Скрыть все достижения в публичном профиле
+                          Скрыть мои достижения в публичном профиле
                         </label>
                         <Switch
                           id="switch-achievements-hidden"
@@ -674,11 +678,11 @@ export function CabinetPage() {
                           {cabinetQuery.data.myDrafts.map((d) => (
                             <div
                               key={d.id}
-                              className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                              className="flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors hover:bg-accent/50"
                             >
                               <Link
                                 to={`/projects/new?draft=${d.id}`}
-                                className="min-w-0 flex-1 hover:underline"
+                                className="min-w-0 flex-1"
                               >
                                 <div className="font-medium">
                                   {d.title || 'Черновик без названия'}
@@ -878,7 +882,7 @@ export function CabinetPage() {
                   <CardHeader>
                     <CardTitle>Достижения</CardTitle>
                     <CardDescription>
-                      Выберите до 2 полученных достижений для отображения возле имени в публичном профиле.
+                      Вы можете закрепить до 2 полученных достижений возле своего имени, которые будут видны другим.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -948,7 +952,7 @@ export function CabinetPage() {
                       notifQuery.data.notifications.map((n) => (
                         <div
                           key={n.id}
-                          className={`flex items-start justify-between gap-3 rounded-lg border p-3 text-sm ${
+                          className={`flex items-start justify-between gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-accent/50 ${
                             n.isRead ? 'text-muted-foreground' : 'bg-accent/40 font-medium'
                           }`}
                         >
@@ -958,7 +962,7 @@ export function CabinetPage() {
                               if (!n.isRead) markReadMutation.mutate(n.id);
                               if (n.link) navigate(n.link);
                             }}
-                            className="flex-1 text-left hover:underline"
+                            className="flex-1 text-left"
                           >
                             <p>{n.message}</p>
                             <p className="mt-1 text-xs text-muted-foreground">

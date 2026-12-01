@@ -350,6 +350,37 @@ moderationRouter.post(
 );
 
 moderationRouter.post(
+  '/moderation/users/:id/unban',
+  requireRole('moderator', 'admin'),
+  asyncHandler(async (req, res) => {
+    const targetUserId = String(req.params.id);
+    const target = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, isBanned: true },
+    });
+    if (!target) throw new AppError(404, 'USER_NOT_FOUND', 'Пользователь не найден');
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: targetUserId },
+        data: { isBanned: false, bannedAt: null },
+      });
+
+      await tx.moderationAction.create({
+        data: {
+          moderatorId: req.currentUser!.id,
+          actionType: 'unban_user',
+          targetUserId,
+          reason: 'Разблокировка пользователя',
+        },
+      });
+    });
+
+    res.json({ ok: true });
+  }),
+);
+
+moderationRouter.post(
   '/moderation/users/:id/warn',
   requireRole('moderator', 'admin'),
   asyncHandler(async (req, res) => {

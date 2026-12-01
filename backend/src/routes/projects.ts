@@ -422,6 +422,58 @@ projectsRouter.get(
 
     const total = Number(countResult[0]?.total ?? 0);
 
+    let authors: Array<{
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarPath: string | null;
+      showcase: Array<{
+        id: string;
+        title: string;
+        description: string;
+        iconName: string;
+        colorKey: string;
+        tier: number;
+      }>;
+    }> = [];
+
+    if (q) {
+      const userQ = q.replace(/^@+/, '') || q;
+      const matchedUsers = await prisma.user.findMany({
+        where: {
+          isBanned: false,
+          OR: [
+            { username: { contains: userQ, mode: 'insensitive' } },
+            { displayName: { contains: userQ, mode: 'insensitive' } },
+          ],
+        },
+        take: 12,
+        orderBy: [{ username: 'asc' }],
+        select: {
+          id: true,
+          username: true,
+          displayName: true,
+          avatarPath: true,
+          settings: { select: { achievementsHidden: true } },
+          showcase: {
+            include: { achievement: true },
+            orderBy: { position: 'asc' },
+            take: 2,
+          },
+        },
+      });
+
+      authors = matchedUsers.map((u) => ({
+        id: u.id,
+        username: u.username,
+        displayName: u.displayName,
+        avatarPath: u.avatarPath,
+        showcase: u.settings?.achievementsHidden
+          ? []
+          : u.showcase.map((s) => s.achievement),
+      }));
+    }
+
     res.json({
       items: rows.map((r) => ({
         id: r.id,
@@ -442,6 +494,7 @@ projectsRouter.get(
           avatarPath: r.authorAvatarPath,
         },
       })),
+      authors,
       pagination: {
         page,
         limit,
@@ -557,6 +610,12 @@ projectsRouter.get(
             avatarPath: true,
             bio: true,
             isBanned: true,
+            settings: { select: { achievementsHidden: true } },
+            showcase: {
+              include: { achievement: true },
+              orderBy: { position: 'asc' },
+              take: 2,
+            },
           },
         },
         images: { orderBy: { position: 'asc' } },
@@ -640,6 +699,17 @@ projectsRouter.get(
     res.json({
       project: {
         ...project,
+        author: {
+          id: project.author.id,
+          username: project.author.username,
+          displayName: project.author.displayName,
+          avatarPath: project.author.avatarPath,
+          bio: project.author.bio,
+          isBanned: project.author.isBanned,
+          showcase: project.author.settings?.achievementsHidden
+            ? []
+            : project.author.showcase.map((s) => s.achievement),
+        },
         rewardItems: project.rewardItems
           .filter((r) => r.isActive || isAuthor || isStaff)
           .map((r) => ({

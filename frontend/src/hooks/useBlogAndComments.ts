@@ -34,6 +34,14 @@ export interface CommentItem {
     displayName: string | null;
     avatarPath: string | null;
     isBanned: boolean;
+    showcase?: Array<{
+      id: string;
+      title: string;
+      description: string;
+      iconName: string;
+      colorKey: string;
+      tier: number;
+    }>;
   };
 }
 

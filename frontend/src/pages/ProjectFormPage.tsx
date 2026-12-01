@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import MDEditor from '@uiw/react-md-editor';
-import { ArrowDown, ArrowUp, Play, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Play, Plus, Trash2, ImagePlus, GlobePlus } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { getThumbUrl } from '@/lib/utils';
 import {
@@ -32,7 +32,7 @@ function defaultDeadlineValue() {
   return d.toISOString().slice(0, 16);
 }
 
-const DEFAULT_DESCRIPTION = '## О проекте\n\nРасскажите о вашей идее...';
+const DEFAULT_DESCRIPTION = '# Справа предпросмотр\n\nА слева - редактор.\n\n- используйте `# ` перед строкой для создания заголовков.\n- вставляйте картинки, используя кнопку справа сверху.\n- управляйте просмотром, используя кнопки панели инструментов.\n- изменяйте высоту редактора, потянув за край справа снизу.';
 
 export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const { slug } = useParams<{ slug: string }>();
@@ -164,7 +164,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
   useEffect(() => {
     if (blocker.state === 'blocked') {
       const confirmed = window.confirm(
-        'У вас есть несохранённые изменения. Вы уверены, что хотите покинуть страницу?',
+        'У вас есть несохранённые изменения. Покинуть страницу?',
       );
       if (confirmed) {
         blocker.proceed();
@@ -471,7 +471,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
             <label className="text-sm font-medium">Обложка проекта</label>
             <div className="flex flex-wrap items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent">
-                <Upload className="h-4 w-4" />
+                <ImagePlus className="h-4 w-4" />
                 {uploading ? 'Загрузка...' : 'Загрузить обложку'}
                 <input
                   type="file"
@@ -505,7 +505,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
             <label className="text-sm font-medium">Галерея проекта (изображения и видео)</label>
             <div className="flex flex-wrap items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent">
-                <Upload className="h-4 w-4" />
+                <ImagePlus className="h-4 w-4"/>
                 Добавить изображение
                 <input
                   type="file"
@@ -535,6 +535,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
                     markDirty();
                   }}
                 >
+                  <GlobePlus className="h-4 w-4" />
                   Добавить видео
                 </Button>
               </div>
@@ -575,7 +576,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
             <div className="flex items-center justify-between">
               <label className="text-sm font-medium">Описание проекта (Markdown)</label>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs hover:bg-accent">
-                <Upload className="h-3.5 w-3.5" />
+                <ImagePlus className="h-3.5 w-3.5" />
                 Вставить картинку в описание
                 <input
                   type="file"
@@ -596,7 +597,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   setDescription(val ?? '');
                   markDirty();
                 }}
-                height={320}
+                height={500}
               />
             </div>
           </div>
@@ -632,7 +633,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Этапы проекта</CardTitle>
+          <CardTitle>Этапы проекта (не обязательно)</CardTitle>
           <Button
             type="button"
             variant="outline"

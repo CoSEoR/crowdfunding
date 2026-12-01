@@ -128,7 +128,7 @@ export function PledgeModal({
       setExpiry('');
       setCvc('');
       setIdempotencyKey(generateUUID());
-      onSuccess('Демонстрационная поддержка успешно оформлена!');
+      onSuccess('Вы успешно поддержали проект!');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Не удалось оформить поддержку');
     }
@@ -164,7 +164,7 @@ export function PledgeModal({
 
           <div className="min-w-0 space-y-4">
             <div className="pr-8">
-              <h2 className="text-xl font-bold leading-tight">{project.title}</h2>
+              <h2 className="text-xl font-bold leading-tight">Поддержать {project.title}</h2>
               <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground md:hidden">
                 {project.author.avatarPath ? (
                   <img
@@ -282,9 +282,7 @@ export function PledgeModal({
 
                 <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
                   <Lock className="mt-0.5 h-3 w-3 shrink-0" />
-                  Данные карты проверяются только в браузере. Они не отправляются на сервер,
-                  не сохраняются в базе данных и не привязываются к вашему аккаунту. Для
-                  демонстрации подойдёт, например, номер 4242 4242 4242 4242.
+                  Реальные платежи не выполняются. Пример тестового номера карты: 4242 4242 4242 4242.
                 </p>
               </fieldset>
 
@@ -295,7 +293,9 @@ export function PledgeModal({
               )}
 
               <Button type="submit" className="w-full" disabled={pledgeMutation.isPending}>
-                {pledgeMutation.isPending ? 'Оформление...' : 'Поддержать (демо)'}
+                {pledgeMutation.isPending
+                  ? 'Оформление...'
+                  : `Оплатить ${Math.max(0, Math.round(Number(amount) || 0)).toLocaleString('ru-RU')} ₽`}
               </Button>
             </form>
           </div>

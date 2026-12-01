@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   Bookmark,
+  ChevronDown,
   Clock,
   Edit,
   Eye,
@@ -44,9 +45,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { MarkdownContent } from '@/components/MarkdownContent';
+import { AchievementPill } from '@/components/AchievementUI';
 import { CommentsSection } from '@/components/CommentsSection';
 import { ReportButton } from '@/components/ReportButton';
 import { ProjectMediaSlider } from '@/components/ProjectMediaSlider';
@@ -68,6 +71,7 @@ export function ProjectDetailPage() {
 
   const [activeTab, setActiveTab] = useState<ProjectTab>('about');
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
+  const [openFaqIds, setOpenFaqIds] = useState<Record<string, boolean>>({});
 
   const closeMutation = useCloseProject(projectId, projectSlug);
   const followMutation = useToggleProjectFollow(projectId, projectSlug);
@@ -165,7 +169,7 @@ export function ProjectDetailPage() {
         quantity: orderQty,
         idempotencyKey: orderKey,
       });
-      setOrderMsg('Демонстрационный заказ награды оформлен!');
+      setOrderMsg('Заказ награды оформлен!');
       setOrderKey(generateUUID());
       setOrderingRewardId(null);
       setOrderQty(1);
@@ -232,8 +236,11 @@ export function ProjectDetailPage() {
                 </div>
               </div>
 
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
-                <div className="h-full bg-primary" style={{ width: `${barWidth}%` }} />
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full bg-gradient-to-r from-[#4f000b] to-[#720026]"
+                  style={{ width: `${barWidth}%` }}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-sm">
@@ -261,7 +268,7 @@ export function ProjectDetailPage() {
 
               {isActivePublished && (
                 <Button
-                  className="w-full gap-2"
+                  className="w-full gap-2 bg-[#4f000b] text-white hover:bg-[#720026]"
                   onClick={() => {
                     setPledgeMsg(null);
                     setShowPledgeForm(true);
@@ -329,42 +336,53 @@ export function ProjectDetailPage() {
                 </div>
               )}
 
-              {project.viewerState.isAuthor && (
-                <label className="flex items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(project.viewerState.commentsNotificationsDisabled)}
-                    disabled={toggleCommentNotifMutation.isPending}
-                    onChange={(e) => toggleCommentNotifMutation.mutate(e.target.checked)}
-                  />
-                  Отключить уведомления о комментариях проекта
-                </label>
-              )}
-
-              <div className="flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
-                <Link
-                  to={`/users/${project.author.username}`}
-                  className="flex items-center gap-2 font-medium text-foreground hover:underline"
-                >
-                  {project.author.avatarPath ? (
-                    <img
-                      src={getThumbUrl(project.author.avatarPath)}
-                      alt=""
-                      className="h-6 w-6 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted">
-                      <User className="h-3.5 w-3.5" />
-                    </span>
+              <div className="flex items-start justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Link
+                    to={`/users/${project.author.username}`}
+                    className="flex min-w-0 items-center gap-2 font-medium text-foreground hover:underline"
+                  >
+                    {project.author.avatarPath ? (
+                      <img
+                        src={getThumbUrl(project.author.avatarPath)}
+                        alt=""
+                        className="h-7 w-7 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted">
+                        <User className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate">{authorName}</div>
+                      <div className="truncate text-[11px] font-normal text-muted-foreground">
+                        @{project.author.username}
+                      </div>
+                    </div>
+                  </Link>
+                  {project.author.showcase && project.author.showcase.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {project.author.showcase.map((ach) => (
+                        <AchievementPill
+                          key={ach.id}
+                          title={ach.title}
+                          description={ach.description}
+                          iconName={ach.iconName}
+                          colorKey={ach.colorKey}
+                          tier={ach.tier}
+                        />
+                      ))}
+                    </div>
                   )}
-                  <span>{authorName}</span>
-                </Link>
-                {!project.viewerState.isAuthor && (
-                  <ReportButton targetType="project" targetId={project.id} compact />
-                )}
+                </div>
               </div>
             </CardContent>
           </Card>
+          {!project.viewerState.isAuthor && (
+            <div className="mt-2 flex justify-end text-xs">
+              <ReportButton targetType="project" targetId={project.id} compact />
+            </div>
+          )}
         </aside>
 
         {/* Tabs & Tab Content: order-4 on mobile, row 3 col 1 on lg */}
@@ -390,19 +408,16 @@ export function ProjectDetailPage() {
           </div>
 
           {activeTab === 'about' && (
-            <Card>
-              <CardHeader>
-                <CardTitle>О проекте</CardTitle>
-              </CardHeader>
-              <CardContent>
+            <Card className="border-0 bg-transparent shadow-none">
+              <CardContent className="p-0">
                 <MarkdownContent content={project.description} />
               </CardContent>
             </Card>
           )}
 
           {activeTab === 'rewards' && (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <Card className="border-0 bg-transparent shadow-none">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-0 pt-0">
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Gift className="h-5 w-5" /> Награды ({project.rewardItems.length})
                 </CardTitle>
@@ -417,7 +432,7 @@ export function ProjectDetailPage() {
                   </Button>
                 )}
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 px-0 pb-0">
                 {orderMsg && (
                   <div className="rounded-md bg-green-500/10 p-2.5 text-xs text-green-700">
                     {orderMsg}
@@ -425,7 +440,7 @@ export function ProjectDetailPage() {
                 )}
 
                 {showAddReward && (
-                  <form onSubmit={handleCreateReward} className="space-y-3 rounded-lg border p-4 text-sm">
+                  <form onSubmit={handleCreateReward} className="space-y-3 rounded-lg border bg-white p-4 text-sm">
                     <div className="font-medium">Новая награда</div>
                     <Input
                       placeholder="Название"
@@ -449,7 +464,7 @@ export function ProjectDetailPage() {
                       <FormattedNumberInput
                         min={1}
                         step={1}
-                        placeholder="Лимит (пусто = без)"
+                        placeholder="Лимит (необязательно)"
                         value={rewardLimit}
                         onValueChange={setRewardLimit}
                       />
@@ -500,7 +515,7 @@ export function ProjectDetailPage() {
                       const isOrdering = orderingRewardId === r.id;
 
                       return (
-                        <div key={r.id} className="flex flex-col justify-between space-y-3 rounded-lg border p-4 text-sm">
+                        <div key={r.id} className="flex flex-col justify-between space-y-3 rounded-lg border bg-white p-4 text-sm">
                           <div className="space-y-2">
                             {r.imagePath && (
                               <img
@@ -705,16 +720,16 @@ export function ProjectDetailPage() {
           )}
 
           {activeTab === 'stages' && (
-            <Card>
-              <CardHeader>
+            <Card className="border-0 bg-transparent shadow-none">
+              <CardHeader className="px-0 pt-0">
                 <CardTitle>Этапы проекта</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-3 px-0 pb-0">
                 {project.stages.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Этапы проекта пока не добавлены.</p>
                 ) : (
                   project.stages.map((st, idx) => (
-                    <div key={st.id} className="rounded-lg border p-3">
+                    <div key={st.id} className="rounded-lg border bg-white p-3">
                       <div className="font-medium">
                         {idx + 1}. {st.title}
                       </div>
@@ -892,20 +907,41 @@ export function ProjectDetailPage() {
           )}
 
           {activeTab === 'faq' && (
-            <Card>
-              <CardHeader>
+            <Card className="border-0 bg-transparent shadow-none">
+              <CardHeader className="px-0 pt-0">
                 <CardTitle>Частые вопросы (FAQ)</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-3 px-0 pb-0">
                 {project.faq.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Вопросы пока не добавлены.</p>
                 ) : (
-                  project.faq.map((item) => (
-                    <div key={item.id} className="rounded-lg border p-3">
-                      <div className="font-medium">{item.question}</div>
-                      <p className="mt-1 text-sm text-muted-foreground">{item.answer}</p>
-                    </div>
-                  ))
+                  project.faq.map((item) => {
+                    const isOpen = Boolean(openFaqIds[item.id]);
+                    return (
+                      <div key={item.id} className="overflow-hidden rounded-lg border bg-white">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenFaqIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                          }
+                          aria-expanded={isOpen}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 p-3 text-left font-medium transition-colors hover:bg-accent"
+                        >
+                          <span>{item.question}</span>
+                          <ChevronDown
+                            className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                              isOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                        {isOpen && (
+                          <div className="border-t px-3 py-2.5 text-sm text-muted-foreground">
+                            {item.answer}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
@@ -917,6 +953,19 @@ export function ProjectDetailPage() {
               commentsEnabled={project.commentsEnabled}
               repliesEnabled={project.repliesEnabled}
               publicationStatus={project.publicationStatus}
+              borderless
+              headerExtra={
+                project.viewerState.isAuthor ? (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>Отключить уведомления о комментариях проекта</span>
+                    <Switch
+                      checked={Boolean(project.viewerState.commentsNotificationsDisabled)}
+                      disabled={toggleCommentNotifMutation.isPending}
+                      onCheckedChange={(checked) => toggleCommentNotifMutation.mutate(checked)}
+                    />
+                  </div>
+                ) : undefined
+              }
             />
           )}
         </div>

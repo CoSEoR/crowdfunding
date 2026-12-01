@@ -84,6 +84,12 @@ async function listFormattedComments(
           displayName: true,
           avatarPath: true,
           isBanned: true,
+          settings: { select: { achievementsHidden: true } },
+          showcase: {
+            include: { achievement: true },
+            orderBy: { position: 'asc' },
+            take: 2,
+          },
         },
       },
     },
@@ -130,6 +136,7 @@ async function listFormattedComments(
             displayName: 'Заблокированный пользователь',
             avatarPath: null,
             isBanned: true,
+            showcase: [],
           }
         : {
             id: c.author.id,
@@ -137,6 +144,16 @@ async function listFormattedComments(
             displayName: c.author.displayName,
             avatarPath: c.author.avatarPath,
             isBanned: c.author.isBanned,
+            showcase: c.author.settings?.achievementsHidden
+              ? []
+              : c.author.showcase.map((s) => ({
+                  id: s.achievement.id,
+                  title: s.achievement.title,
+                  description: s.achievement.description,
+                  iconName: s.achievement.iconName,
+                  colorKey: s.achievement.colorKey,
+                  tier: s.achievement.tier,
+                })),
           },
     };
   });
@@ -235,6 +252,12 @@ commentsRouter.post(
               displayName: true,
               avatarPath: true,
               isBanned: true,
+              settings: { select: { achievementsHidden: true } },
+              showcase: {
+                include: { achievement: true },
+                orderBy: { position: 'asc' },
+                take: 2,
+              },
             },
           },
         },
@@ -250,9 +273,24 @@ commentsRouter.post(
       return created;
     });
 
+    const { settings: authorSettings, showcase: authorShowcase, ...authorBase } = comment.author;
+
     res.status(201).json({
       comment: {
         ...comment,
+        author: {
+          ...authorBase,
+          showcase: authorSettings?.achievementsHidden
+            ? []
+            : authorShowcase.map((s) => ({
+                id: s.achievement.id,
+                title: s.achievement.title,
+                description: s.achievement.description,
+                iconName: s.achievement.iconName,
+                colorKey: s.achievement.colorKey,
+                tier: s.achievement.tier,
+              })),
+        },
         isLiked: false,
         canEdit: true,
       },

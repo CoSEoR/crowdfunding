@@ -37,6 +37,14 @@ export interface ProjectDetail extends ProjectSummary {
     avatarPath: string | null;
     bio: string | null;
     isBanned: boolean;
+    showcase?: Array<{
+      id: string;
+      title: string;
+      description: string;
+      iconName: string;
+      colorKey: string;
+      tier: number;
+    }>;
   };
   images: Array<{ id: string; filePath: string; mediaType: 'image' | 'video'; position: number }>;
   stages: Array<{ id: string; title: string; description: string | null; position: number }>;
@@ -106,6 +114,21 @@ export function useHomeProjects() {
   });
 }
 
+export interface CatalogAuthor {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarPath: string | null;
+  showcase: Array<{
+    id: string;
+    title: string;
+    description: string;
+    iconName: string;
+    colorKey: string;
+    tier: number;
+  }>;
+}
+
 export function useCatalogProjects(filters: CatalogFilters) {
   const params = new URLSearchParams();
   if (filters.q) params.set('q', filters.q);
@@ -125,6 +148,7 @@ export function useCatalogProjects(filters: CatalogFilters) {
     queryFn: () =>
       apiFetch<{
         items: ProjectSummary[];
+        authors?: CatalogAuthor[];
         pagination: { page: number; limit: number; total: number; totalPages: number };
       }>(`/api/projects${qs ? `?${qs}` : ''}`),
   });

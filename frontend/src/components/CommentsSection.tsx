@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Edit2, Heart, MessageSquare, Reply } from 'lucide-react';
+import { Edit2, Heart, MessageSquare, Reply, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import {
   type CommentItem,
@@ -10,10 +10,12 @@ import {
   useUpdateComment,
 } from '@/hooks/useBlogAndComments';
 import { ApiError } from '@/lib/api';
+import { getThumbUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { AchievementPill } from '@/components/AchievementUI';
 import { ReportButton } from '@/components/ReportButton';
 import { FieldLabelWithCounter } from '@/components/ui/char-counter';
 
@@ -46,12 +48,16 @@ export function CommentsSection({
   commentsEnabled,
   repliesEnabled,
   publicationStatus,
+  borderless = false,
+  headerExtra,
 }: {
   projectId: string;
   blogPostId?: string;
   commentsEnabled: boolean;
   repliesEnabled: boolean;
   publicationStatus: string;
+  borderless?: boolean;
+  headerExtra?: React.ReactNode;
 }) {
   const { user } = useAuth();
   const { data, isLoading } = useComments(blogPostId ? { blogPostId } : { projectId });
@@ -104,18 +110,46 @@ export function CommentsSection({
         className={depth > 0 ? 'mt-3 border-l-2 pl-4' : 'rounded-lg border p-3'}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {node.author.username ? (
               <Link
                 to={`/users/${node.author.username}`}
-                className="font-semibold text-foreground hover:underline"
+                className="inline-flex flex-wrap items-center gap-2 rounded-md py-0.5 pr-1.5 transition-colors hover:bg-accent/60"
               >
-                {node.author.displayName || node.author.username}
+                {node.author.avatarPath ? (
+                  <img
+                    src={getThumbUrl(node.author.avatarPath)}
+                    alt=""
+                    className="h-6 w-6 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted">
+                    <User className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                <span className="font-semibold text-foreground">
+                  {node.author.displayName || node.author.username}
+                </span>
+                {node.author.showcase?.map((ach) => (
+                  <AchievementPill
+                    key={ach.id}
+                    title={ach.title}
+                    description={ach.description}
+                    iconName={ach.iconName}
+                    colorKey={ach.colorKey}
+                    tier={ach.tier}
+                  />
+                ))}
               </Link>
             ) : (
-              <span className="font-semibold text-muted-foreground">
-                {node.author.displayName}
-              </span>
+              <div className="inline-flex items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted">
+                  <User className="h-3.5 w-3.5" />
+                </span>
+                <span className="font-semibold text-muted-foreground">
+                  {node.author.displayName}
+                </span>
+              </div>
             )}
             <span>{new Date(node.createdAt).toLocaleString('ru-RU')}</span>
             {node.editedAt && <span>(ред.)</span>}
@@ -240,14 +274,17 @@ export function CommentsSection({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <MessageSquare className="h-5 w-5" />
-          Комментарии ({data?.comments.length ?? 0})
-        </CardTitle>
+    <Card className={borderless ? 'border-0 bg-transparent shadow-none' : undefined}>
+      <CardHeader className={borderless ? 'px-0 pt-0' : undefined}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <MessageSquare className="h-5 w-5" />
+            Комментарии ({data?.comments.length ?? 0})
+          </CardTitle>
+          {headerExtra}
+        </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className={borderless ? 'space-y-4 px-0 pb-0' : 'space-y-4'}>
         {!commentsEnabled ? (
           <p className="text-sm text-muted-foreground">Автор отключил комментарии.</p>
         ) : publicationStatus === 'blocked' ? (

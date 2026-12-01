@@ -1,25 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: oklch(1 0 0);
-  --color-foreground: oklch(0.145 0 0);
-  --color-card: oklch(1 0 0);
-  --color-card-foreground: oklch(0.145 0 0);
-  --color-popover: oklch(1 0 0);
-  --color-popover-foreground: oklch(0.145 0 0);
-  --color-primary: oklch(0.205 0 0);
-  --color-primary-foreground: oklch(0.985 0 0);
-  --color-secondary: oklch(0.97 0 0);
-  --color-secondary-foreground: oklch(0.205 0 0);
-  --color-muted: oklch(0.97 0 0);
-  --color-muted-foreground: oklch(0.556 0 0);
-  --color-accent: oklch(0.97 0 0);
-  --color-accent-foreground: oklch(0.205 0 0);
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-background: #fffaf7;
+  --color-foreground: #4f000b;
+  --color-body-text: #69232c;
+  --color-card: #ffffff;
+  --color-card-foreground: #4f000b;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #4f000b;
+  --color-primary: #4f000b;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #fdece7;
+  --color-secondary-foreground: #4f000b;
+  --color-auxiliary-accent1: #4f000b;
+  --color-auxiliary-background1: #fdece7;
+  --color-auxiliary-background2: #ee7e55;
+  --color-muted: #fce8dc;
+  --color-muted-foreground: #7a3b42;
+  --color-accent: #f3dfd2;
+  --color-accent-foreground: #4f000b;
   --color-destructive: oklch(0.577 0.245 27.325);
   --color-destructive-foreground: oklch(0.985 0 0);
-  --color-border: oklch(0.922 0 0);
-  --color-input: oklch(0.922 0 0);
-  --color-ring: oklch(0.708 0 0);
+  --color-border: #edd3c4;
+  --color-input: #edd3c4;
+  --color-ring: #4f000b;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
@@ -30,7 +35,19 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground antialiased font-sans;
     overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
   }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, Compass, PlusCircle, Rss, ShieldAlert, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,6 +16,18 @@ export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [notifOpen]);
 
   const notifQuery = useNotifications(Boolean(user));
   const markReadMutation = useMarkNotificationRead();
@@ -42,13 +54,14 @@ export function Layout() {
       <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <div className="flex items-center gap-6">
-            <Link to="/" className="text-lg font-bold tracking-tight">
-              CrowdDemo
+            <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight hover:text-[#720026]">
+              <img src="/SkyRocket_logo.svg" alt="SkyRocket" className="h-7 w-7" />
+              <span>SkyRocket</span>
             </Link>
             <nav className="hidden items-center gap-4 text-sm sm:flex">
               <Link
                 to="/projects"
-                className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+                className="flex items-center gap-1.5 text-[#4f000b] hover:text-[#720026]"
               >
                 <Compass className="h-4 w-4" />
                 Каталог
@@ -56,7 +69,7 @@ export function Layout() {
               {user && (
                 <Link
                   to="/feed"
-                  className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+                  className="flex items-center gap-1.5 text-[#4f000b] hover:text-[#720026]"
                 >
                   <Rss className="h-4 w-4" />
                   Лента
@@ -65,7 +78,7 @@ export function Layout() {
               {user && !user.isBanned && (
                 <Link
                   to="/projects/new"
-                  className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+                  className="flex items-center gap-1.5 text-[#4f000b] hover:text-[#720026]"
                 >
                   <PlusCircle className="h-4 w-4" />
                   Создать проект
@@ -74,7 +87,7 @@ export function Layout() {
               {isStaff && (
                 <Link
                   to="/moderation"
-                  className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+                  className="flex items-center gap-1.5 text-[#4f000b] hover:text-[#720026]"
                 >
                   <ShieldAlert className="h-4 w-4" />
                   Модерация
@@ -104,7 +117,7 @@ export function Layout() {
                   </Link>
                 )}
 
-                <div className="relative">
+                <div ref={notifRef} className="relative">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -177,12 +190,12 @@ export function Layout() {
                 </div>
 
                 <Link to="/cabinet" className="hidden sm:inline-flex">
-                  <Button variant="outline" size="sm" className="gap-1.5">
+                  <Button variant="outline" size="sm" className="gap-1.5 border-none shadow-none">
                     {user.avatarPath ? (
                       <img
                         src={getThumbUrl(user.avatarPath)}
                         alt=""
-                        className="h-5 w-5 rounded-full object-cover"
+                        className="h-6 w-6 rounded-full object-cover"
                       />
                     ) : (
                       <User className="h-4 w-4" />
@@ -221,7 +234,7 @@ export function Layout() {
       </main>
 
       <footer className="hidden border-t py-6 text-center text-xs text-muted-foreground sm:block">
-        Демонстрационная краудфандинговая платформа · Реальные платежи не выполняются
+        Реальные платежи не выполняются
       </footer>
 
       <nav

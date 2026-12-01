@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   useAdminUsers,
   useBanUser,
+  useUnbanUser,
   useBlockProject,
   useHideComment,
   useModerationActions,
@@ -36,6 +37,7 @@ export function ModerationPage() {
   const updateStatusMutation = useUpdateTargetReportStatus();
   const blockProjectMutation = useBlockProject();
   const banUserMutation = useBanUser();
+  const unbanUserMutation = useUnbanUser();
   const warnUserMutation = useWarnUser();
   const hideCommentMutation = useHideComment();
   const toggleModeratorMutation = useToggleModerator();
@@ -140,7 +142,7 @@ export function ModerationPage() {
                           variant="outline"
                           className="border-destructive text-destructive"
                         >
-                          Жалобщиков: {item.uniqueReportersCount}
+                          Жалоб: {item.uniqueReportersCount}
                         </Badge>
                         {item.statuses.map((s) => (
                           <Badge key={s} variant="secondary">
@@ -435,6 +437,20 @@ export function ModerationPage() {
                       >
                         Предупредить
                       </Button>
+                      {u.isBanned && u.id !== user.id && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={unbanUserMutation.isPending}
+                          onClick={() => {
+                            if (window.confirm(`Разблокировать пользователя @${u.username}?`)) {
+                              runAction(() => unbanUserMutation.mutateAsync(u.id));
+                            }
+                          }}
+                        >
+                          Разблокировать
+                        </Button>
+                      )}
                       {!u.isBanned && !isTargetStaff && u.id !== user.id && (
                         <Button
                           size="sm"

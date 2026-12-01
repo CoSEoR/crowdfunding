@@ -1,0 +1,344 @@
+<mxfile host="app.diagrams.net" modified="2026-11-24T12:30:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="er-diagram" name="Информационная модель">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== ЗОНА 1: ПОЛЬЗОВАТЕЛИ И ДОСТУП ==================== -->
+        <mxCell id="tbl_users" value="users" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="60" y="60" width="230" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_users_f" value="+ PK id : uuid&#xa;+ email : varchar(255) [UQ]&#xa;+ username : varchar(40) [UQ]&#xa;+ display_name : varchar(100)&#xa;+ password_hash : varchar(255)&#xa;+ avatar_path : varchar(500)&#xa;+ bio : text&#xa;+ is_banned : boolean&#xa;+ banned_at : timestamptz&#xa;+ created_at : timestamptz&#xa;+ updated_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_users">
+          <mxGeometry y="26" width="230" height="184" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_roles" value="roles" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="350" y="60" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_roles_f" value="+ PK id : uuid&#xa;+ code : varchar(30) [UQ]&#xa;+ name : varchar(100)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_roles">
+          <mxGeometry y="26" width="190" height="64" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_user_roles" value="user_roles" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="350" y="180" width="210" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_roles_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK role_id : uuid&#xa;# FK assigned_by : uuid&#xa;+ assigned_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_user_roles">
+          <mxGeometry y="26" width="210" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_user_settings" value="user_settings" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="60" y="310" width="250" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_settings_f" value="+ PK,FK user_id : uuid&#xa;+ supported_projects_public : bool&#xa;+ achievements_hidden : bool&#xa;+ all_project_comment_notif_disabled : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_user_settings">
+          <mxGeometry y="26" width="250" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_user_social" value="user_social_links" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="350" y="310" width="210" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_social_f" value="+ PK id : uuid&#xa;# FK user_id : uuid&#xa;+ title : varchar(100)&#xa;+ url : varchar(1000)&#xa;+ position : int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_user_social">
+          <mxGeometry y="26" width="210" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_session" value="session" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="60" y="450" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_session_f" value="+ PK sid : varchar&#xa;+ sess : json&#xa;+ expire : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_session">
+          <mxGeometry y="26" width="190" height="64" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ЗОНА 2: ПРОЕКТЫ И МЕДИА ==================== -->
+        <mxCell id="tbl_projects" value="projects" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="720" y="60" width="250" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_projects_f" value="+ PK id : uuid&#xa;# FK author_id : uuid&#xa;+ title : varchar(200)&#xa;+ slug : varchar(220) [UQ]&#xa;+ short_description : varchar(500)&#xa;+ description : text&#xa;+ cover_path : varchar(500)&#xa;+ goal_amount : decimal(12,2)&#xa;+ collected_amount : decimal(12,2)&#xa;+ supporters_count : int&#xa;+ deadline : timestamptz&#xa;+ funding_status : FundingStatus&#xa;+ publication_status : PublicationStatus&#xa;+ closed_reason : ClosedReason&#xa;+ comments_enabled : bool&#xa;+ created_at / updated_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_projects">
+          <mxGeometry y="26" width="250" height="244" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_project_drafts" value="project_drafts" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="400" y="450" width="220" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_project_drafts_f" value="+ PK id : uuid&#xa;# FK author_id : uuid&#xa;+ title : varchar(200)&#xa;+ short_description : varchar(500)&#xa;+ goal_amount : decimal(12,2)&#xa;+ deadline : varchar(40)&#xa;+ images : json&#xa;+ stages : json&#xa;+ faq : json" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_project_drafts">
+          <mxGeometry y="26" width="220" height="134" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_project_images" value="project_images" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="680" y="380" width="200" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_project_images_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;+ file_path : varchar(500)&#xa;+ media_type : varchar(20)&#xa;+ position : int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_project_images">
+          <mxGeometry y="26" width="200" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_project_stages" value="project_stages" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="910" y="380" width="200" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_project_stages_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;+ title : varchar(200)&#xa;+ description : text&#xa;+ position : int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_project_stages">
+          <mxGeometry y="26" width="200" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_project_faq" value="project_faq" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="680" y="520" width="200" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_project_faq_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;+ question : text&#xa;+ answer : text&#xa;+ position : int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_project_faq">
+          <mxGeometry y="26" width="200" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_media_files" value="media_files" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="60" y="570" width="220" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_media_files_f" value="+ PK id : uuid&#xa;# FK owner_id : uuid&#xa;+ purpose : varchar(50)&#xa;+ stored_name : varchar(255) [UQ]&#xa;+ file_path : varchar(500)&#xa;+ thumb_path : varchar(500)&#xa;+ mime_type : varchar(100)&#xa;+ file_size : bigint" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_media_files">
+          <mxGeometry y="26" width="220" height="124" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ЗОНА 3: ФИНАНСИРОВАНИЕ И ВОЗНАГРАЖДЕНИЯ ==================== -->
+        <mxCell id="tbl_pledges" value="pledges" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="60" width="230" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_pledges_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;# FK user_id : uuid&#xa;+ guest_email : varchar(255)&#xa;+ guest_name : varchar(150)&#xa;+ amount : decimal(12,2)&#xa;+ status : OperationStatus&#xa;+ idempotency_key : uuid [UQ]&#xa;+ created_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_pledges">
+          <mxGeometry y="26" width="230" height="144" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_pledge_events" value="pledge_events" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1520" y="60" width="210" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_pledge_events_f" value="+ PK id : uuid&#xa;# FK pledge_id : uuid&#xa;# FK actor_id : uuid&#xa;+ old_status : varchar(30)&#xa;+ new_status : varchar(30)&#xa;+ reason : text" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_pledge_events">
+          <mxGeometry y="26" width="210" height="104" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_reward_items" value="reward_items" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="260" width="230" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_reward_items_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;+ title : varchar(200)&#xa;+ price : decimal(12,2)&#xa;+ quantity_limit : int&#xa;+ quantity_ordered : int&#xa;+ is_active : boolean" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_reward_items">
+          <mxGeometry y="26" width="230" height="124" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_reward_orders" value="reward_orders" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1520" y="240" width="230" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_reward_orders_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;# FK reward_item_id : uuid&#xa;# FK user_id : uuid&#xa;+ quantity : int&#xa;+ unit_price : decimal(12,2)&#xa;+ total_amount : decimal(12,2)&#xa;+ status : OperationStatus&#xa;+ idempotency_key : uuid [UQ]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_reward_orders">
+          <mxGeometry y="26" width="230" height="144" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_reward_order_events" value="reward_order_events" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="1800" y="240" width="210" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_reward_order_events_f" value="+ PK id : uuid&#xa;# FK reward_order_id : uuid&#xa;# FK actor_id : uuid&#xa;+ old_status : varchar(30)&#xa;+ new_status : varchar(30)&#xa;+ reason : text" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_reward_order_events">
+          <mxGeometry y="26" width="210" height="104" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ЗОНА 4: БЛОГИ, КОММЕНТАРИИ И СОЦИАЛЬНЫЕ СВЯЗИ ==================== -->
+        <mxCell id="tbl_blog_posts" value="blog_posts" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="800" width="220" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_blog_posts_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;+ title : varchar(250)&#xa;+ slug : varchar(270)&#xa;+ content : text&#xa;+ is_pinned : boolean&#xa;+ likes_count : int&#xa;+ comments_count : int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_blog_posts">
+          <mxGeometry y="26" width="220" height="124" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_comments" value="comments" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="340" y="800" width="220" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_comments_f" value="+ PK id : uuid&#xa;# FK author_id : uuid&#xa;# FK project_id : uuid&#xa;# FK blog_post_id : uuid&#xa;# FK parent_id : uuid&#xa;+ content : text&#xa;+ likes_count : int&#xa;+ is_hidden : boolean&#xa;# FK hidden_by : uuid" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_comments">
+          <mxGeometry y="26" width="220" height="144" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_blog_post_likes" value="blog_post_likes" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1000" width="200" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_blog_post_likes_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK blog_post_id : uuid&#xa;+ created_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_blog_post_likes">
+          <mxGeometry y="26" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_comment_likes" value="comment_likes" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="340" y="1000" width="200" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_comment_likes_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK comment_id : uuid&#xa;+ created_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_comment_likes">
+          <mxGeometry y="26" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_project_follows" value="project_follows" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1120" width="200" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_project_follows_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK project_id : uuid&#xa;+ created_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_project_follows">
+          <mxGeometry y="26" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_user_follows" value="user_follows" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="340" y="1120" width="200" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_follows_f" value="+ PK,FK follower_id : uuid&#xa;+ PK,FK followed_id : uuid&#xa;+ created_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_user_follows">
+          <mxGeometry y="26" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_bookmarks" value="bookmarks" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1230" width="200" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_bookmarks_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK project_id : uuid&#xa;+ created_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_bookmarks">
+          <mxGeometry y="26" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ЗОНА 5: ДОСТИЖЕНИЯ И УВЕДОМЛЕНИЯ ==================== -->
+        <mxCell id="tbl_achievements" value="achievements" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="720" y="760" width="220" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_achievements_f" value="+ PK id : uuid&#xa;+ code : varchar(100) [UQ]&#xa;+ title : varchar(150) [UQ]&#xa;+ description : text&#xa;+ category : varchar(80)&#xa;+ tier : smallint&#xa;+ icon_name / color_key" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_achievements">
+          <mxGeometry y="26" width="220" height="124" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_ach_cond" value="achievement_conditions" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="990" y="760" width="220" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ach_cond_f" value="+ PK id : uuid&#xa;# FK achievement_id : uuid&#xa;+ condition_type : varchar(80)&#xa;+ operator : varchar(10)&#xa;+ threshold : decimal(14,2)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_ach_cond">
+          <mxGeometry y="26" width="220" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_user_ach" value="user_achievements" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="720" y="940" width="210" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_ach_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK achievement_id : uuid&#xa;+ awarded_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_user_ach">
+          <mxGeometry y="26" width="210" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_user_showcase" value="user_showcase" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="990" y="940" width="210" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_showcase_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK achievement_id : uuid&#xa;+ position : smallint" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_user_showcase">
+          <mxGeometry y="26" width="210" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_notifications" value="notifications" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="720" y="1060" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_notifications_f" value="+ PK id : uuid&#xa;# FK recipient_id : uuid&#xa;# FK actor_id : uuid&#xa;+ type : varchar(80)&#xa;+ entity_type / entity_id&#xa;+ message : text&#xa;+ is_read : boolean&#xa;+ deduplication_key : varchar [UQ]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_notifications">
+          <mxGeometry y="26" width="230" height="134" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_proj_notif" value="project_notification_settings" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="990" y="1060" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_proj_notif_f" value="+ PK,FK user_id : uuid&#xa;+ PK,FK project_id : uuid&#xa;+ comments_disabled : boolean" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_proj_notif">
+          <mxGeometry y="26" width="220" height="64" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ЗОНА 6: МОДЕРАЦИЯ И ИСТОРИЯ ==================== -->
+        <mxCell id="tbl_reports" value="reports" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="760" width="230" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_reports_f" value="+ PK id : uuid&#xa;# FK reporter_id : uuid&#xa;# FK project_id : uuid&#xa;# FK reported_user_id : uuid&#xa;# FK comment_id : uuid&#xa;+ reason : text&#xa;+ status : ReportStatus&#xa;# FK reviewed_by : uuid&#xa;+ reviewed_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_reports">
+          <mxGeometry y="26" width="230" height="144" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_mod_actions" value="moderation_actions" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1630" y="760" width="230" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_mod_actions_f" value="+ PK id : uuid&#xa;# FK moderator_id : uuid&#xa;+ action_type : varchar(50)&#xa;# FK project_id : uuid&#xa;# FK target_user_id : uuid&#xa;# FK comment_id : uuid&#xa;+ reason : text" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_mod_actions">
+          <mxGeometry y="26" width="230" height="114" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_user_warnings" value="user_warnings" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="970" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_warnings_f" value="+ PK id : uuid&#xa;# FK user_id : uuid&#xa;# FK moderator_id : uuid&#xa;+ reason : text&#xa;+ created_at : timestamptz" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_user_warnings">
+          <mxGeometry y="26" width="210" height="84" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tbl_proj_status_hist" value="project_status_history" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1630" y="950" width="240" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_proj_status_hist_f" value="+ PK id : uuid&#xa;# FK project_id : uuid&#xa;+ old_publication_status : varchar&#xa;+ new_publication_status : varchar&#xa;+ old_funding_status : varchar&#xa;+ new_funding_status : varchar&#xa;# FK changed_by : uuid" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="tbl_proj_status_hist">
+          <mxGeometry y="26" width="240" height="114" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== СВЯЗИ (EDGES) ==================== -->
+        <!-- Users <-> Roles, Settings, Social, Media, Drafts -->
+        <mxCell id="e_u_ur" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_users" target="tbl_user_roles">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_r_ur" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_roles" target="tbl_user_roles">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u_us" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToOne;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_users" target="tbl_user_settings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u_usoc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_users" target="tbl_user_social">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u_drafts" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_users" target="tbl_project_drafts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u_media" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_users" target="tbl_media_files">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Users -> Projects -->
+        <mxCell id="e_u_proj" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeWidth=2;strokeColor=#4d7c0f;" edge="1" parent="1" source="tbl_users" target="tbl_projects">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Projects -> Images, Stages, FAQ -->
+        <mxCell id="e_p_img" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_projects" target="tbl_project_images">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_p_stg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_projects" target="tbl_project_stages">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_p_faq" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_projects" target="tbl_project_faq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Projects -> Pledges, Rewards, Orders, Events -->
+        <mxCell id="e_p_pledge" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#b45309;" edge="1" parent="1" source="tbl_projects" target="tbl_pledges">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pl_ev" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_pledges" target="tbl_pledge_events">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_p_rew" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#b45309;" edge="1" parent="1" source="tbl_projects" target="tbl_reward_items">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_rew_ord" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_reward_items" target="tbl_reward_orders">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ord_ev" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_reward_orders" target="tbl_reward_order_events">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Blog & Comments -->
+        <mxCell id="e_p_blog" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#7e22ce;" edge="1" parent="1" source="tbl_projects" target="tbl_blog_posts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_blog_comm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_blog_posts" target="tbl_comments">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_blog_like" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_blog_posts" target="tbl_blog_post_likes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_comm_like" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_comments" target="tbl_comment_likes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Achievements -->
+        <mxCell id="e_ach_cond" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_achievements" target="tbl_ach_cond">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ach_uach" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_achievements" target="tbl_user_ach">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ach_show" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;" edge="1" parent="1" source="tbl_achievements" target="tbl_user_showcase">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Moderation -->
+        <mxCell id="e_p_rep" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#b91c1c;" edge="1" parent="1" source="tbl_projects" target="tbl_reports">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_p_mod" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#b91c1c;" edge="1" parent="1" source="tbl_projects" target="tbl_mod_actions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_p_hist" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#b91c1c;" edge="1" parent="1" source="tbl_projects" target="tbl_proj_status_hist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

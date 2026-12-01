@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Search, SlidersHorizontal, User, X } from 'lucide-react';
 import { useCatalogProjects } from '@/hooks/useProjects';
+import { getThumbUrl } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
 import { Button } from '@/components/ui/button';
 import { ProjectCard } from '@/components/ProjectCard';
+import { AchievementPill } from '@/components/AchievementUI';
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Активный сбор' },
@@ -69,7 +72,7 @@ export function CatalogPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Каталог проектов</h1>
-        <form onSubmit={handleSearch} className="flex w-full max-w-md gap-2">
+        <form onSubmit={handleSearch} className="flex w-full max-w-md gap-2 bg-card">
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -248,40 +251,102 @@ export function CatalogPage() {
         <div className="min-w-0 space-y-6">
           {isLoading ? (
             <div className="py-12 text-center text-muted-foreground">Загрузка каталога...</div>
-          ) : !data?.items.length ? (
-            <div className="rounded-xl border p-12 text-center text-muted-foreground">
-              Проекты по заданным критериям не найдены.
-            </div>
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {data.items.map((p) => (
-                  <ProjectCard key={p.id} project={p} />
-                ))}
-              </div>
+              {!data?.items.length ? (
+                !q || !data?.authors?.length ? (
+                  <div className="rounded-xl border p-12 text-center text-muted-foreground">
+                    Проекты по заданным критериям не найдены.
+                  </div>
+                ) : (
+                  <div className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
+                    Проекты по заданным критериям не найдены.
+                  </div>
+                )
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {data.items.map((p) => (
+                      <ProjectCard key={p.id} project={p} />
+                    ))}
+                  </div>
 
-              {data.pagination.totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Назад
-                  </Button>
-                  <span className="text-sm text-muted-foreground">
-                    Страница {data.pagination.page} из {data.pagination.totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= data.pagination.totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Вперёд
-                  </Button>
-                </div>
+                  {data.pagination.totalPages > 1 && (
+                    <div className="flex items-center justify-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        Назад
+                      </Button>
+                      <span className="text-sm text-muted-foreground">
+                        Страница {data.pagination.page} из {data.pagination.totalPages}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={page >= data.pagination.totalPages}
+                        onClick={() => setPage((p) => p + 1)}
+                      >
+                        Вперёд
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {q && data?.authors && data.authors.length > 0 && (
+                <section className="space-y-3 pt-2">
+                  <h2 className="text-lg font-semibold tracking-tight">Найденные авторы</h2>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {data.authors.map((author) => {
+                      const authorName = author.displayName || author.username;
+                      return (
+                        <Link
+                          key={author.id}
+                          to={`/users/${author.username}`}
+                          className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-card p-3.5 transition-shadow hover:shadow-md"
+                        >
+                          {author.avatarPath ? (
+                            <img
+                              src={getThumbUrl(author.avatarPath)}
+                              alt=""
+                              className="h-9 w-9 shrink-0 rounded-full object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
+                              <User className="h-4 w-4 text-muted-foreground" />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-medium text-foreground">
+                              {authorName}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              @{author.username}
+                            </div>
+                          </div>
+                          {author.showcase.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {author.showcase.map((ach) => (
+                                <AchievementPill
+                                  key={ach.id}
+                                  title={ach.title}
+                                  description={ach.description}
+                                  iconName={ach.iconName}
+                                  colorKey={ach.colorKey}
+                                  tier={ach.tier}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </section>
               )}
             </>
           )}

@@ -1,5 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Clock, User, Users } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import type { ProjectSummary } from '@/hooks/useProjects';
 import { getThumbUrl } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,12 +30,17 @@ export function ProjectCard({
   project: ProjectSummary;
   compact?: boolean;
 }) {
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const isHomePage = useLocation().pathname === '/';
   const collected = Number(project.collectedAmount);
   const goal = Number(project.goalAmount);
   const pct = goal > 0 ? Math.round((collected / goal) * 100) : 0;
   const barWidth = Math.min(100, Math.max(0, pct));
   const authorName = project.author.displayName || project.author.username;
+  const isOwner = Boolean(
+    user && (user.id === project.author.id || user.username === project.author.username),
+  );
 
   return (
     <Card
@@ -102,11 +108,17 @@ export function ProjectCard({
               )}
               <span className="truncate">{authorName}</span>
             </div>
+          ) : isOwner ? (
+            <div className="py-1">
+              <span className="inline-flex items-center rounded-full bg-[#fdece7] px-2.5 py-0.5 text-xs font-medium text-[#4f000b]">
+                Мой проект
+              </span>
+            </div>
           ) : (
             <Link
               to={`/users/${project.author.username}`}
               onClick={(e) => e.stopPropagation()}
-              className="flex w-full items-center gap-2 rounded-md py-1 text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+              className="flex w-full items-center gap-2 rounded-md py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               {project.author.avatarPath ? (
                 <img
@@ -125,8 +137,15 @@ export function ProjectCard({
         </div>
 
         <div className="space-y-2 pt-2">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-            <div className="h-full bg-primary transition-all" style={{ width: `${barWidth}%` }} />
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className={
+                isHomePage
+                  ? 'h-full bg-gradient-to-r from-[#4f000b] to-[#720026] transition-all'
+                  : 'h-full bg-[#4f000b] transition-all'
+              }
+              style={{ width: `${barWidth}%` }}
+            />
           </div>
           <div className="flex items-baseline justify-between text-xs">
             <span className="font-semibold">{formatMoney(collected)}</span>

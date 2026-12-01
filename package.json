@@ -11,7 +11,9 @@
     "install:all": "npm install && npm --prefix backend install && npm --prefix frontend install"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2",
-    "localtunnel": "^2.0.2"
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "lucide-react": "^1.82.0"
   }
 }
