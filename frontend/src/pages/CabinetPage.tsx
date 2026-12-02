@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, Pencil, Plus, ShieldAlert, Trash2, User } from 'lucide-react';
+import { LogOut, Pencil, Plus, Trash2, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import {
   MAX_UPLOAD_SIZE_BYTES,
@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { useDialog } from '@/components/ui/dialog-provider';
 
 type TabKey =
   | 'profile'
@@ -84,6 +85,7 @@ interface CabinetData {
     quantity: number;
     totalAmount: string;
     status: string;
+    createdAt: string;
     rewardItem: { id: string; title: string };
     project: ProjectSummary;
   }>;
@@ -120,6 +122,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 export function CabinetPage() {
   const { user, logout, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const dialog = useDialog();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
@@ -216,6 +219,36 @@ export function CabinetPage() {
   );
 
   const isProfileDirty = Boolean(initialSnapshot) && currentSnapshot !== initialSnapshot;
+  const isProfileDirtyRef = useRef(false);
+  isProfileDirtyRef.current = isProfileDirty;
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isProfileDirtyRef.current && currentLocation.pathname !== nextLocation.pathname,
+  );
+
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      const confirmed = window.confirm(
+        'У вас есть несохранённые изменения. Покинуть страницу?',
+      );
+      if (confirmed) {
+        blocker.proceed();
+      } else {
+        blocker.reset();
+      }
+    }
+  }, [blocker]);
+
+  useEffect(() => {
+    if (!isProfileDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isProfileDirty]);
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -263,6 +296,44 @@ export function CabinetPage() {
     return Array.from(map.values());
   }, [cabinetQuery.data]);
 
+  const operationsHistory = useMemo(() => {
+    if (!cabinetQuery.data) return [];
+    const pledgeItems = cabinetQuery.data.pledges.map((pl) => ({
+      kind: 'pledge' as const,
+      id: `pledge-${pl.id}`,
+      createdAt: pl.createdAt,
+      status: pl.status,
+      project: pl.project,
+      amount: pl.amount,
+    }));
+    const rewardItems = cabinetQuery.data.rewardOrders.map((ro) => ({
+      kind: 'reward' as const,
+      id: `reward-${ro.id}`,
+      createdAt: ro.createdAt,
+      status: ro.status,
+      project: ro.project,
+      quantity: ro.quantity,
+      totalAmount: ro.totalAmount,
+      rewardTitle: ro.rewardItem.title,
+    }));
+    return [...pledgeItems, ...rewardItems].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [cabinetQuery.data]);
+
+  const formatOperationStatus = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return 'В обработке';
+      case 'confirmed':
+        return 'Подтверждён';
+      case 'refunded':
+        return 'Возвращён';
+      default:
+        return status;
+    }
+  };
+
   if (authLoading) {
     return <div className="py-12 text-center text-muted-foreground">Загрузка...</div>;
   }
@@ -272,8 +343,6 @@ export function CabinetPage() {
   }
 
   const staffRoles = user.roles.filter((r) => r === 'moderator' || r === 'admin');
-  const isStaff = staffRoles.length > 0;
-  const moderationTargetsCount = notifQuery.data?.moderationTargetsCount ?? 0;
 
   const selectTab = (key: TabKey) => {
     setActiveTab(key);
@@ -281,7 +350,7 @@ export function CabinetPage() {
   };
 
   const handleLogout = async () => {
-    if (!window.confirm('Вы уверены, что хотите выйти из аккаунта?')) return;
+    if (!(await dialog.confirm('Вы уверены, что хотите выйти из аккаунта?'))) return;
     await logout.mutateAsync();
     navigate('/');
   };
@@ -331,19 +400,6 @@ export function CabinetPage() {
             {tab.label}
           </Button>
         ))}
-        {isStaff && (
-          <Link to="/moderation">
-            <Button variant="ghost" size="sm" className="gap-1.5">
-              <ShieldAlert className="h-4 w-4" />
-              Модерация
-              {moderationTargetsCount > 0 && (
-                <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
-                  {moderationTargetsCount}
-                </Badge>
-              )}
-            </Button>
-          </Link>
-        )}
       </div>
 
       <div className="md:grid md:grid-cols-[230px_1fr] md:items-start md:gap-6">
@@ -360,21 +416,6 @@ export function CabinetPage() {
               {tab.label}
             </Button>
           ))}
-          {isStaff && (
-            <Link to="/moderation" className="mt-2 border-t pt-2">
-              <Button variant="ghost" size="sm" className="w-full justify-between">
-                <span className="flex items-center gap-1.5">
-                  <ShieldAlert className="h-4 w-4" />
-                  Модерация
-                </span>
-                {moderationTargetsCount > 0 && (
-                  <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
-                    {moderationTargetsCount}
-                  </Badge>
-                )}
-              </Button>
-            </Link>
-          )}
         </aside>
 
         <div className="min-w-0">
@@ -447,8 +488,8 @@ export function CabinetPage() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => {
-                              if (window.confirm('Удалить аватар?')) {
+                            onClick={async () => {
+                              if (await dialog.confirm('Удалить аватар?', { destructive: true, confirmText: 'Удалить' })) {
                                 setAvatarPath(null);
                               }
                             }}
@@ -698,10 +739,11 @@ export function CabinetPage() {
                                 size="icon"
                                 disabled={deleteDraftMutation.isPending}
                                 title="Удалить черновик"
-                                onClick={() => {
+                                onClick={async () => {
                                   if (
-                                    window.confirm(
+                                    await dialog.confirm(
                                       `Удалить черновик «${d.title || 'без названия'}»?`,
+                                      { destructive: true, confirmText: 'Удалить' },
                                     )
                                   ) {
                                     deleteDraftMutation.mutate(d.id);
@@ -739,43 +781,39 @@ export function CabinetPage() {
                     </CardContent>
                   </Card>
 
-                  {(cabinetQuery.data?.pledges.length || cabinetQuery.data?.rewardOrders.length) ? (
+                  {operationsHistory.length > 0 ? (
                     <Card>
                       <CardHeader>
                         <CardTitle>История операций</CardTitle>
                       </CardHeader>
                       <CardContent className="space-y-3">
-                        {cabinetQuery.data?.pledges.map((pl) => (
-                          <div key={pl.id} className="flex items-center justify-between rounded-lg border p-3">
+                        {operationsHistory.map((op) => (
+                          <div key={op.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                             <div>
                               <Link
-                                to={`/projects/${pl.project.slug}`}
+                                to={`/projects/${op.project.slug}`}
                                 className="font-medium hover:underline"
                               >
-                                {pl.project.title}
+                                {op.project.title}
                               </Link>
                               <p className="text-xs text-muted-foreground">
-                                Безвозмездная поддержка: {Math.round(Number(pl.amount)).toLocaleString('ru-RU')} ₽
+                                {op.kind === 'pledge' ? (
+                                  <>
+                                    Безвозмездная поддержка:{' '}
+                                    {Math.round(Number(op.amount)).toLocaleString('ru-RU')} ₽
+                                  </>
+                                ) : (
+                                  <>
+                                    Награда «{op.rewardTitle}» × {op.quantity}:{' '}
+                                    {Math.round(Number(op.totalAmount)).toLocaleString('ru-RU')} ₽
+                                  </>
+                                )}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                {new Date(op.createdAt).toLocaleString('ru-RU')}
                               </p>
                             </div>
-                            <Badge variant="outline">{pl.status}</Badge>
-                          </div>
-                        ))}
-                        {cabinetQuery.data?.rewardOrders.map((ro) => (
-                          <div key={ro.id} className="flex items-center justify-between rounded-lg border p-3">
-                            <div>
-                              <Link
-                                to={`/projects/${ro.project.slug}`}
-                                className="font-medium hover:underline"
-                              >
-                                {ro.project.title}
-                              </Link>
-                              <p className="text-xs text-muted-foreground">
-                                Награда «{ro.rewardItem.title}» × {ro.quantity}:{' '}
-                                {Math.round(Number(ro.totalAmount)).toLocaleString('ru-RU')} ₽
-                              </p>
-                            </div>
-                            <Badge variant="outline">{ro.status}</Badge>
+                            <Badge variant="outline">{formatOperationStatus(op.status)}</Badge>
                           </div>
                         ))}
                       </CardContent>

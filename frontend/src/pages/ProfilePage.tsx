@@ -26,6 +26,7 @@ import { ReportButton } from '@/components/ReportButton';
 import { ImageLightbox } from '@/components/ImageLightbox';
 import { ProjectCard } from '@/components/ProjectCard';
 import { MarkdownContent } from '@/components/MarkdownContent';
+import { useDialog } from '@/components/ui/dialog-provider';
 
 interface ProfileAchievement {
   id: string;
@@ -79,6 +80,7 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const dialog = useDialog();
 
   const [tab, setTab] = useState<ProfileTab>(
     location.pathname.endsWith('/blog') ? 'blog' : 'projects',
@@ -383,9 +385,9 @@ export function ProfilePage() {
                               <button
                                 type="button"
                                 className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-destructive hover:bg-destructive/10"
-                                onClick={() => {
+                                onClick={async () => {
                                   setOpenMenuPostId(null);
-                                  if (window.confirm(`Удалить публикацию «${post.title}»?`)) {
+                                  if (await dialog.confirm(`Удалить публикацию «${post.title}»?`, { destructive: true, confirmText: 'Удалить' })) {
                                     deletePostMutation.mutate(post.id);
                                   }
                                 }}

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, SlidersHorizontal, User, X } from 'lucide-react';
+import { Check, Search, SlidersHorizontal, User, X } from 'lucide-react';
 import { useCatalogProjects } from '@/hooks/useProjects';
 import { getThumbUrl } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -44,6 +44,8 @@ export function CatalogPage() {
   const [collectedMax, setCollectedMax] = useState('');
   const [page, setPage] = useState(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [filtersResetFeedback, setFiltersResetFeedback] = useState(false);
+  const resetTimerRef = useRef<number | null>(null);
 
   const { data, isLoading } = useCatalogProjects({
     q: q || undefined,
@@ -219,7 +221,9 @@ export function CatalogPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="w-full"
+              className={`w-full transition-colors ${
+                filtersResetFeedback ? 'border-green-600/60 bg-green-500/10 text-green-700' : ''
+              }`}
               onClick={() => {
                 setSearchInput('');
                 setQ('');
@@ -231,9 +235,21 @@ export function CatalogPage() {
                 setCollectedMin('');
                 setCollectedMax('');
                 setPage(1);
+                setFiltersResetFeedback(true);
+                if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
+                resetTimerRef.current = window.setTimeout(() => {
+                  setFiltersResetFeedback(false);
+                }, 1500);
               }}
             >
-              Сбросить фильтры
+              {filtersResetFeedback ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  Фильтры сброшены
+                </>
+              ) : (
+                'Сбросить фильтры'
+              )}
             </Button>
           </div>
 

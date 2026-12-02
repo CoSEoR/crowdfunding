@@ -107,7 +107,7 @@ export function CommentsSection({
     return (
       <div
         key={node.id}
-        className={depth > 0 ? 'mt-3 border-l-2 pl-4' : 'rounded-lg border p-3'}
+        className={depth > 0 ? 'mt-3 border-l-2 pl-4' : 'rounded-lg border bg-white p-3'}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <div className="flex flex-wrap items-center gap-2">
@@ -302,6 +302,7 @@ export function CommentsSection({
               placeholder="Написать комментарий..."
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
+              className="bg-white"
             />
             {errMsg && <p className="text-xs text-destructive">{errMsg}</p>}
             <Button type="submit" size="sm" disabled={createMutation.isPending}>

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { useDialog } from '@/components/ui/dialog-provider';
 
 export function ModerationPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -41,6 +42,7 @@ export function ModerationPage() {
   const warnUserMutation = useWarnUser();
   const hideCommentMutation = useHideComment();
   const toggleModeratorMutation = useToggleModerator();
+  const dialog = useDialog();
 
   if (authLoading) {
     return <div className="py-12 text-center text-muted-foreground">Загрузка...</div>;
@@ -50,8 +52,13 @@ export function ModerationPage() {
     return <Navigate to="/" replace />;
   }
 
-  const promptReason = (title: string): string | null => {
-    const r = window.prompt(title);
+  const promptReason = async (title: string): Promise<string | null> => {
+    const r = await dialog.prompt(title, {
+      title: 'Модерация',
+      placeholder: 'Укажите причину...',
+      minLength: 3,
+      confirmText: 'Подтвердить',
+    });
     if (!r || r.trim().length < 3) return null;
     return r.trim();
   };
@@ -126,6 +133,13 @@ export function ModerationPage() {
           ) : (
             queueQuery.data.items.map((item) => {
               const t = item.target as Record<string, any> | null;
+              const isAcceptedOrRejected =
+                item.statuses.length > 0 &&
+                item.statuses.every((s) => s === 'accepted' || s === 'rejected');
+              const isInReview =
+                !isAcceptedOrRejected &&
+                item.statuses.includes('in_review') &&
+                !item.statuses.includes('new');
               return (
                 <Card key={`${item.targetType}:${item.targetId}`}>
                   <CardHeader>
@@ -209,6 +223,7 @@ export function ModerationPage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={isAcceptedOrRejected || isInReview || updateStatusMutation.isPending}
                         onClick={() =>
                           runAction(() =>
                             updateStatusMutation.mutateAsync({
@@ -224,6 +239,7 @@ export function ModerationPage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={isAcceptedOrRejected || updateStatusMutation.isPending}
                         onClick={() =>
                           runAction(() =>
                             updateStatusMutation.mutateAsync({
@@ -242,10 +258,10 @@ export function ModerationPage() {
                           size="sm"
                           variant="outline"
                           className="border-destructive text-destructive hover:bg-destructive/10"
-                          onClick={() => {
-                            const reason = promptReason('Причина блокировки проекта:');
+                          onClick={async () => {
+                            const reason = await promptReason('Причина блокировки проекта:');
                             if (reason) {
-                              runAction(() =>
+                              await runAction(() =>
                                 blockProjectMutation.mutateAsync({ id: item.targetId, reason }),
                               );
                             }
@@ -260,10 +276,10 @@ export function ModerationPage() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            onClick={() => {
-                              const reason = promptReason('Причина предупреждения:');
+                            onClick={async () => {
+                              const reason = await promptReason('Причина предупреждения:');
                               if (reason) {
-                                runAction(() =>
+                                await runAction(() =>
                                   warnUserMutation.mutateAsync({ id: item.targetId, reason }),
                                 );
                               }
@@ -275,10 +291,10 @@ export function ModerationPage() {
                             size="sm"
                             variant="outline"
                             className="border-destructive text-destructive hover:bg-destructive/10"
-                            onClick={() => {
-                              const reason = promptReason('Причина блокировки пользователя:');
+                            onClick={async () => {
+                              const reason = await promptReason('Причина блокировки пользователя:');
                               if (reason) {
-                                runAction(() =>
+                                await runAction(() =>
                                   banUserMutation.mutateAsync({ id: item.targetId, reason }),
                                 );
                               }
@@ -294,10 +310,10 @@ export function ModerationPage() {
                           size="sm"
                           variant="outline"
                           className="border-destructive text-destructive hover:bg-destructive/10"
-                          onClick={() => {
-                            const reason = promptReason('Причина скрытия комментария:');
+                          onClick={async () => {
+                            const reason = await promptReason('Причина скрытия комментария:');
                             if (reason) {
-                              runAction(() =>
+                              await runAction(() =>
                                 hideCommentMutation.mutateAsync({ id: item.targetId, reason }),
                               );
                             }
@@ -426,10 +442,10 @@ export function ModerationPage() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => {
-                          const reason = promptReason('Причина предупреждения:');
+                        onClick={async () => {
+                          const reason = await promptReason('Причина предупреждения:');
                           if (reason) {
-                            runAction(() =>
+                            await runAction(() =>
                               warnUserMutation.mutateAsync({ id: u.id, reason }),
                             );
                           }
@@ -442,9 +458,9 @@ export function ModerationPage() {
                           size="sm"
                           variant="outline"
                           disabled={unbanUserMutation.isPending}
-                          onClick={() => {
-                            if (window.confirm(`Разблокировать пользователя @${u.username}?`)) {
-                              runAction(() => unbanUserMutation.mutateAsync(u.id));
+                          onClick={async () => {
+                            if (await dialog.confirm(`Разблокировать пользователя @${u.username}?`)) {
+                              await runAction(() => unbanUserMutation.mutateAsync(u.id));
                             }
                           }}
                         >
@@ -456,10 +472,10 @@ export function ModerationPage() {
                           size="sm"
                           variant="outline"
                           className="border-destructive text-destructive hover:bg-destructive/10"
-                          onClick={() => {
-                            const reason = promptReason('Причина блокировки пользователя:');
+                          onClick={async () => {
+                            const reason = await promptReason('Причина блокировки пользователя:');
                             if (reason) {
-                              runAction(() =>
+                              await runAction(() =>
                                 banUserMutation.mutateAsync({ id: u.id, reason }),
                               );
                             }

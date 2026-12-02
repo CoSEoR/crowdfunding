@@ -16,12 +16,14 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { FieldLabelWithCounter } from '@/components/ui/char-counter';
+import { useDialog } from '@/components/ui/dialog-provider';
 
 const POST_TITLE_MAX_LENGTH = 250;
 
 export function ProjectBlogPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
+  const dialog = useDialog();
   const { data, isLoading, error } = useProjectBlog(slug);
 
   const project = data?.project;
@@ -201,8 +203,8 @@ export function ProjectBlogPage() {
                       size="icon"
                       variant="ghost"
                       title="Удалить публикацию"
-                      onClick={() => {
-                        if (window.confirm(`Удалить публикацию «${post.title}»?`)) {
+                      onClick={async () => {
+                        if (await dialog.confirm(`Удалить публикацию «${post.title}»?`, { destructive: true, confirmText: 'Удалить' })) {
                           deleteMutation.mutate(post.id);
                         }
                       }}

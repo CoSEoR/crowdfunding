@@ -12,7 +12,7 @@ export const moderationRouter = Router();
 const createReportSchema = z.object({
   targetType: z.enum(['project', 'user', 'comment']),
   targetId: z.string().uuid(),
-  reason: z.string().trim().min(5, 'Укажите причину жалобы (минимум 5 символов)').max(2000),
+  reason: z.string().trim().min(2, 'Укажите причину жалобы').max(2000),
 });
 
 const reasonSchema = z.object({

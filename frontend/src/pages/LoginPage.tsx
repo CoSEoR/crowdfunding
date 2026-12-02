@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDialog } from '@/components/ui/dialog-provider';
 
 const loginSchema = z.object({
   identifier: z.string().trim().min(1, 'Введите email или username'),
@@ -18,6 +19,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const dialog = useDialog();
 
   const {
     register,
@@ -68,7 +70,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    window.alert('В демонстрационной версии восстановление пароля пока не работает.')
+                    void dialog.alert('В демонстрационной версии восстановление пароля пока не работает.')
                   }
                   className="text-xs text-muted-foreground underline hover:text-foreground"
                 >

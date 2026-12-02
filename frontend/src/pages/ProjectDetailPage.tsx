@@ -17,7 +17,6 @@ import {
   Pin,
   Plus,
   Trash2,
-  Upload,
   User,
   Users,
   ImagePlus,
@@ -57,6 +56,7 @@ import { ProjectMediaSlider } from '@/components/ProjectMediaSlider';
 import { PledgeModal } from '@/components/PledgeModal';
 import { formatMoney, getTimeLeftLabel } from '@/components/ProjectCard';
 import { getThumbUrl } from '@/lib/utils';
+import { useDialog } from '@/components/ui/dialog-provider';
 
 type ProjectTab = 'about' | 'rewards' | 'stages' | 'blog' | 'faq' | 'comments';
 
@@ -64,6 +64,7 @@ export function ProjectDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const dialog = useDialog();
   const { data, isLoading, error } = useProjectDetail(slug);
   const project = data?.project;
 
@@ -305,8 +306,8 @@ export function ProjectDetailPage() {
                     variant="secondary"
                     className="w-full"
                     disabled={closeMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm('Завершить сбор досрочно? Это действие необратимо.')) {
+                    onClick={async () => {
+                      if (await dialog.confirm('Завершить сбор досрочно? Это действие необратимо.', { destructive: true, confirmText: 'Завершить' })) {
                         closeMutation.mutate();
                       }
                     }}
@@ -526,7 +527,7 @@ export function ProjectDetailPage() {
                               </span>
                               {r.viewerHasOrdered && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-green-500/15 px-2 py-0.5 text-[11px] font-medium text-green-700">
-                                  <Check className="h-3 w-3" />
+                                  <Check className="h-5 w-3" />
                                   Приобретено
                                 </span>
                               )}
@@ -573,8 +574,8 @@ export function ProjectDetailPage() {
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => {
-                                      if (window.confirm(`Удалить награду «${r.title}»?`)) {
+                                    onClick={async () => {
+                                      if (await dialog.confirm(`Удалить награду «${r.title}»?`, { destructive: true, confirmText: 'Удалить' })) {
                                         deleteRewardMutation.mutate(r.id);
                                       }
                                     }}
@@ -784,9 +785,9 @@ export function ProjectDetailPage() {
                                     <button
                                       type="button"
                                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-destructive hover:bg-destructive/10"
-                                      onClick={() => {
+                                      onClick={async () => {
                                         setOpenMenuPostId(null);
-                                        if (window.confirm(`Удалить публикацию «${post.title}»?`)) {
+                                        if (await dialog.confirm(`Удалить публикацию «${post.title}»?`, { destructive: true, confirmText: 'Удалить' })) {
                                           deletePostMutation.mutate(post.id);
                                         }
                                       }}

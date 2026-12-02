@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCreateReport } from '@/hooks/useModeration';
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { useDialog } from '@/components/ui/dialog-provider';
 
 export function ReportButton({
   targetType,
@@ -14,13 +15,19 @@ export function ReportButton({
   compact?: boolean;
 }) {
   const { user } = useAuth();
+  const dialog = useDialog();
   const reportMutation = useCreateReport();
 
   if (!user || user.isBanned) return null;
 
   const handleReport = async () => {
-    const reason = window.prompt('Укажите причину жалобы (минимум 5 символов):');
-    if (!reason || reason.trim().length < 5) return;
+    const reason = await dialog.prompt('Укажите причину жалобы:', {
+      title: 'Пожаловаться',
+      placeholder: 'Причина жалобы',
+      minLength: 2,
+      confirmText: 'Отправить',
+    });
+    if (!reason || reason.trim().length < 2) return;
 
     try {
       await reportMutation.mutateAsync({
@@ -28,9 +35,12 @@ export function ReportButton({
         targetId,
         reason: reason.trim(),
       });
-      window.alert('Жалоба отправлена модераторам.');
+      await dialog.alert('Жалоба отправлена модераторам.');
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Не удалось отправить жалобу');
+      await dialog.alert(
+        err instanceof ApiError ? err.message : 'Не удалось отправить жалобу',
+        'Ошибка',
+      );
     }
   };
 
