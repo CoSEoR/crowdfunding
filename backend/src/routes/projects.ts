@@ -165,7 +165,7 @@ projectsRouter.get(
   '/home',
   asyncHandler(async (_req, res) => {
     const popular = await prisma.project.findMany({
-      where: { publicationStatus: 'published' },
+      where: { publicationStatus: 'published', fundingStatus: 'active' },
       orderBy: [{ supportersCount: 'desc' }, { createdAt: 'desc' }],
       take: 4,
       include: {
@@ -689,11 +689,15 @@ projectsRouter.get(
       distinct: ['rewardItemId', 'userId'],
     });
     const rewardSupportersMap = new Map<string, number>();
+    const viewerOrderedRewards = new Set<string>();
     for (const row of rewardOrderUsers) {
       rewardSupportersMap.set(
         row.rewardItemId,
         (rewardSupportersMap.get(row.rewardItemId) ?? 0) + 1,
       );
+      if (viewer && row.userId === viewer.id) {
+        viewerOrderedRewards.add(row.rewardItemId);
+      }
     }
 
     res.json({
@@ -715,6 +719,7 @@ projectsRouter.get(
           .map((r) => ({
             ...r,
             uniqueBuyersCount: rewardSupportersMap.get(r.id) ?? 0,
+            viewerHasOrdered: viewerOrderedRewards.has(r.id),
           })),
         viewerState: {
           isAuthor,

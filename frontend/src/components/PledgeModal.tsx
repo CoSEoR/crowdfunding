@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { CreditCard, Lock, User, X } from 'lucide-react';
 import type { ProjectDetail } from '@/hooks/useProjects';
-import { useCreatePledge } from '@/hooks/useProjects';
+import { useCreatePledge, useOrderReward } from '@/hooks/useProjects';
 import { ApiError } from '@/lib/api';
 import { generateUUID, getThumbUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormattedNumberInput } from '@/components/ui/formatted-number-input';
-import { ProjectCard } from '@/components/ProjectCard';
+import { formatMoney, ProjectCard } from '@/components/ProjectCard';
 
 const PRESETS = ['100', '500', '1000', '5000'];
 
@@ -63,18 +63,23 @@ function validateCard(card: { number: string; expiry: string; cvc: string }): st
 
 export function PledgeModal({
   project,
+  reward = null,
   isGuest,
   onClose,
   onSuccess,
 }: {
   project: ProjectDetail;
+  reward?: ProjectDetail['rewardItems'][number] | null;
   isGuest: boolean;
   onClose: () => void;
   onSuccess: (message: string) => void;
 }) {
   const pledgeMutation = useCreatePledge(project.id, project.slug);
+  const orderRewardMutation = useOrderReward(project.slug);
+  const isPending = pledgeMutation.isPending || orderRewardMutation.isPending;
 
   const [amount, setAmount] = useState('500');
+  const [quantity, setQuantity] = useState(1);
   const [guestEmail, setGuestEmail] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -82,9 +87,15 @@ export function PledgeModal({
   const [error, setError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => generateUUID());
 
+  const remaining =
+    reward && reward.quantityLimit !== null
+      ? Math.max(0, reward.quantityLimit - reward.quantityOrdered)
+      : null;
+  const totalAmount = reward ? Number(reward.price) * quantity : Number(amount) || 0;
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !pledgeMutation.isPending) onClose();
+      if (e.key === 'Escape' && !isPending) onClose();
     };
     window.addEventListener('keydown', handleKey);
     const prevOverflow = document.body.style.overflow;
@@ -93,7 +104,7 @@ export function PledgeModal({
       window.removeEventListener('keydown', handleKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose, pledgeMutation.isPending]);
+  }, [onClose, isPending]);
 
   const authorName = project.author.displayName || project.author.username;
 
@@ -101,13 +112,24 @@ export function PledgeModal({
     e.preventDefault();
     setError(null);
 
-    const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount < 50 || numericAmount > 10_000_000) {
-      setError('Сумма поддержки должна быть от 50 до 10 000 000 ₽');
-      return;
+    if (reward) {
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        setError('Укажите корректное количество экземпляров');
+        return;
+      }
+      if (remaining !== null && quantity > remaining) {
+        setError(`Доступно не более ${remaining} шт.`);
+        return;
+      }
+    } else {
+      const numericAmount = Number(amount);
+      if (!Number.isFinite(numericAmount) || numericAmount < 50 || numericAmount > 10_000_000) {
+        setError('Сумма поддержки должна быть от 50 до 10 000 000 ₽');
+        return;
+      }
     }
 
-    if (isGuest && !/^\S+@\S+\.\S+$/.test(guestEmail.trim())) {
+    if (!reward && isGuest && !/^\S+@\S+\.\S+$/.test(guestEmail.trim())) {
       setError('Укажите корректный email');
       return;
     }
@@ -119,18 +141,37 @@ export function PledgeModal({
     }
 
     try {
-      await pledgeMutation.mutateAsync({
-        amount: numericAmount,
-        idempotencyKey,
-        ...(isGuest ? { guestEmail: guestEmail.trim() } : {}),
-      });
-      setCardNumber('');
-      setExpiry('');
-      setCvc('');
-      setIdempotencyKey(generateUUID());
-      onSuccess('Вы успешно поддержали проект!');
+      if (reward) {
+        await orderRewardMutation.mutateAsync({
+          rewardId: reward.id,
+          quantity,
+          idempotencyKey,
+        });
+        setCardNumber('');
+        setExpiry('');
+        setCvc('');
+        setIdempotencyKey(generateUUID());
+        onSuccess('Заказ награды оформлен!');
+      } else {
+        await pledgeMutation.mutateAsync({
+          amount: Number(amount),
+          idempotencyKey,
+          ...(isGuest ? { guestEmail: guestEmail.trim() } : {}),
+        });
+        setCardNumber('');
+        setExpiry('');
+        setCvc('');
+        setIdempotencyKey(generateUUID());
+        onSuccess('Вы успешно поддержали проект!');
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Не удалось оформить поддержку');
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : reward
+            ? 'Не удалось оформить заказ'
+            : 'Не удалось оформить поддержку',
+      );
     }
   };
 
@@ -138,7 +179,7 @@ export function PledgeModal({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
       onClick={() => {
-        if (!pledgeMutation.isPending) onClose();
+        if (!isPending) onClose();
       }}
     >
       <div
@@ -150,7 +191,7 @@ export function PledgeModal({
         <button
           type="button"
           onClick={onClose}
-          disabled={pledgeMutation.isPending}
+          disabled={isPending}
           className="absolute right-3 top-3 rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
           title="Закрыть (Esc)"
         >
@@ -159,60 +200,112 @@ export function PledgeModal({
 
         <div className="grid gap-6 md:grid-cols-[260px_1fr]">
           <div className="hidden md:block">
-            <ProjectCard project={project} compact />
+            {reward ? (
+              <div className="flex flex-col space-y-3 rounded-lg border bg-white p-4 text-sm">
+                {reward.imagePath && (
+                  <img
+                    src={getThumbUrl(reward.imagePath)}
+                    alt={reward.title}
+                    className="aspect-video w-full rounded object-cover"
+                  />
+                )}
+                <div className="flex items-start justify-between gap-2 font-medium">
+                  <span>{reward.title}</span>
+                  <span className="shrink-0 font-semibold">{formatMoney(reward.price)}</span>
+                </div>
+                {reward.description && (
+                  <p className="text-xs text-muted-foreground">{reward.description}</p>
+                )}
+                <div className="text-xs text-muted-foreground">
+                  Оформили: {reward.uniqueBuyersCount} чел.
+                  {reward.quantityLimit !== null &&
+                    ` · Осталось: ${remaining} из ${reward.quantityLimit}`}
+                </div>
+              </div>
+            ) : (
+              <ProjectCard project={project} compact />
+            )}
           </div>
 
           <div className="min-w-0 space-y-4">
             <div className="pr-8">
-              <h2 className="text-xl font-bold leading-tight">Поддержать {project.title}</h2>
-              <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground md:hidden">
-                {project.author.avatarPath ? (
-                  <img
-                    src={getThumbUrl(project.author.avatarPath)}
-                    alt=""
-                    className="h-6 w-6 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted">
-                    <User className="h-3.5 w-3.5" />
-                  </span>
-                )}
-                <span>{authorName}</span>
-              </div>
+              <h2 className="text-xl font-bold leading-tight">
+                {reward ? reward.title : `Поддержать ${project.title}`}
+              </h2>
+              {!reward && (
+                <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground md:hidden">
+                  {project.author.avatarPath ? (
+                    <img
+                      src={getThumbUrl(project.author.avatarPath)}
+                      alt=""
+                      className="h-6 w-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted">
+                      <User className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                  <span>{authorName}</span>
+                </div>
+              )}
               <p className="mt-1 text-xs text-muted-foreground">
                 Демонстрационная поддержка: реальные платежи не выполняются.
               </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="pledge-amount">
-                  Сумма (₽, от 50)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {PRESETS.map((preset) => (
-                    <Button
-                      key={preset}
-                      type="button"
-                      size="sm"
-                      variant={amount === preset ? 'default' : 'outline'}
-                      onClick={() => setAmount(preset)}
-                    >
-                      {Number(preset).toLocaleString('ru-RU')} ₽
-                    </Button>
-                  ))}
+              {reward ? (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium" htmlFor="reward-qty">
+                      Количество
+                    </label>
+                    <Input
+                      id="reward-qty"
+                      type="number"
+                      min={1}
+                      max={remaining ?? 100}
+                      value={quantity}
+                      onChange={(e) => {
+                        const val = Math.max(1, Number(e.target.value) || 1);
+                        setQuantity(remaining !== null ? Math.min(val, remaining) : val);
+                      }}
+                    />
+                  </div>
+                  <div className="text-sm">
+                    Сумма: <span className="font-semibold">{formatMoney(totalAmount)}</span>
+                  </div>
                 </div>
-                <FormattedNumberInput
-                  id="pledge-amount"
-                  min={50}
-                  max={10_000_000}
-                  step={50}
-                  value={amount}
-                  onValueChange={setAmount}
-                />
-              </div>
+              ) : (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium" htmlFor="pledge-amount">
+                    Сумма (₽, от 50)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PRESETS.map((preset) => (
+                      <Button
+                        key={preset}
+                        type="button"
+                        size="sm"
+                        variant={amount === preset ? 'default' : 'outline'}
+                        onClick={() => setAmount(preset)}
+                      >
+                        {Number(preset).toLocaleString('ru-RU')} ₽
+                      </Button>
+                    ))}
+                  </div>
+                  <FormattedNumberInput
+                    id="pledge-amount"
+                    min={50}
+                    max={10_000_000}
+                    step={50}
+                    value={amount}
+                    onValueChange={setAmount}
+                  />
+                </div>
+              )}
 
-              {isGuest && (
+              {!reward && isGuest && (
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium" htmlFor="pledge-email">
                     Email
@@ -282,7 +375,7 @@ export function PledgeModal({
 
                 <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
                   <Lock className="mt-0.5 h-3 w-3 shrink-0" />
-                  Реальные платежи не выполняются. Пример тестового номера карты: 4242 4242 4242 4242.
+                  Реальные платежи не выполняются. Платёжные данные не сохраняются. Пример тестового номера карты: 4242 4242 4242 4242.
                 </p>
               </fieldset>
 
@@ -292,10 +385,10 @@ export function PledgeModal({
                 </div>
               )}
 
-              <Button type="submit" className="w-full" disabled={pledgeMutation.isPending}>
-                {pledgeMutation.isPending
+              <Button type="submit" className="w-full" disabled={isPending}>
+                {isPending
                   ? 'Оформление...'
-                  : `Оплатить ${Math.max(0, Math.round(Number(amount) || 0)).toLocaleString('ru-RU')} ₽`}
+                  : `Оплатить ${Math.max(0, Math.round(totalAmount)).toLocaleString('ru-RU')} ₽`}
               </Button>
             </form>
           </div>

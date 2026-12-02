@@ -109,7 +109,7 @@ interface CabinetData {
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'profile', label: 'Мой профиль' },
   { key: 'my-projects', label: 'Мои проекты' },
-  { key: 'supported', label: 'Поддержанные проекты' },
+  { key: 'supported', label: 'История операций' },
   { key: 'followed', label: 'Подписки на проекты' },
   { key: 'following', label: 'Подписки на авторов' },
   { key: 'bookmarks', label: 'Закладки' },

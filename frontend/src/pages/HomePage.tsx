@@ -77,7 +77,7 @@ export function HomePage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-body-text">
-            Средства передаются автору только при достижении цели сбора — иначе деньги
+            Средства передаются автору только при достижении цели сбора, иначе деньги
             не будут списываться.
           </CardContent>
         </Card>

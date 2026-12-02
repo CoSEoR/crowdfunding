@@ -59,6 +59,7 @@ export interface ProjectDetail extends ProjectSummary {
     quantityOrdered: number;
     isActive: boolean;
     uniqueBuyersCount: number;
+    viewerHasOrdered?: boolean;
   }>;
   _count: { followers: number; blogPosts: number };
   viewerState: {

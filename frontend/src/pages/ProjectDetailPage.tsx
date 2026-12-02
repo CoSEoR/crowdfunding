@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   Bookmark,
+  Check,
   ChevronDown,
   Clock,
   Edit,
@@ -28,7 +29,6 @@ import {
   useCloseProject,
   useCreateReward,
   useDeleteReward,
-  useOrderReward,
   useProjectDetail,
   useUpdateReward,
 } from '@/hooks/useProjects';
@@ -55,7 +55,7 @@ import { ReportButton } from '@/components/ReportButton';
 import { ProjectMediaSlider } from '@/components/ProjectMediaSlider';
 import { PledgeModal } from '@/components/PledgeModal';
 import { formatMoney, getTimeLeftLabel } from '@/components/ProjectCard';
-import { generateUUID, getThumbUrl } from '@/lib/utils';
+import { getThumbUrl } from '@/lib/utils';
 
 type ProjectTab = 'about' | 'rewards' | 'stages' | 'blog' | 'faq' | 'comments';
 
@@ -80,7 +80,6 @@ export function ProjectDetailPage() {
   const createRewardMutation = useCreateReward(projectId, projectSlug);
   const updateRewardMutation = useUpdateReward(projectSlug);
   const deleteRewardMutation = useDeleteReward(projectSlug);
-  const orderRewardMutation = useOrderReward(projectSlug);
 
   const blogQuery = useProjectBlog(activeTab === 'blog' ? projectSlug : undefined);
   const likePostMutation = useLikeBlogPost(projectSlug, '');
@@ -107,11 +106,10 @@ export function ProjectDetailPage() {
   const [editLimit, setEditLimit] = useState('');
 
   // Reward ordering state
-  const [orderingRewardId, setOrderingRewardId] = useState<string | null>(null);
-  const [orderQty, setOrderQty] = useState(1);
-  const [orderKey, setOrderKey] = useState(() => generateUUID());
+  const [selectedReward, setSelectedReward] = useState<
+    NonNullable<typeof project>['rewardItems'][number] | null
+  >(null);
   const [orderMsg, setOrderMsg] = useState<string | null>(null);
-  const [orderErr, setOrderErr] = useState<string | null>(null);
 
   if (isLoading) {
     return <div className="py-12 text-center text-muted-foreground">Загрузка проекта...</div>;
@@ -156,25 +154,6 @@ export function ProjectDetailPage() {
       setShowAddReward(false);
     } catch (err) {
       setRewardErr(err instanceof ApiError ? err.message : 'Не удалось создать награду');
-    }
-  };
-
-  const handleOrderReward = async (e: React.FormEvent, rewardId: string) => {
-    e.preventDefault();
-    setOrderErr(null);
-    setOrderMsg(null);
-    try {
-      await orderRewardMutation.mutateAsync({
-        rewardId,
-        quantity: orderQty,
-        idempotencyKey: orderKey,
-      });
-      setOrderMsg('Заказ награды оформлен!');
-      setOrderKey(generateUUID());
-      setOrderingRewardId(null);
-      setOrderQty(1);
-    } catch (err) {
-      setOrderErr(err instanceof ApiError ? err.message : 'Не удалось оформить заказ');
     }
   };
 
@@ -425,7 +404,7 @@ export function ProjectDetailPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="gap-1.5"
+                    className="gap-1.5 bg-card"
                     onClick={() => setShowAddReward((v) => !v)}
                   >
                     <Plus className="h-4 w-4" /> Добавить награду
@@ -512,7 +491,6 @@ export function ProjectDetailPage() {
                         r.quantityLimit !== null ? Math.max(0, r.quantityLimit - r.quantityOrdered) : null;
                       const soldOut = remaining !== null && remaining <= 0;
                       const isEditing = editingRewardId === r.id;
-                      const isOrdering = orderingRewardId === r.id;
 
                       return (
                         <div key={r.id} className="flex flex-col justify-between space-y-3 rounded-lg border bg-white p-4 text-sm">
@@ -539,9 +517,17 @@ export function ProjectDetailPage() {
                             {r.description && (
                               <p className="text-xs text-muted-foreground">{r.description}</p>
                             )}
-                            <div className="text-xs text-muted-foreground">
-                              Оформили: {r.uniqueBuyersCount} чел.
-                              {r.quantityLimit !== null && ` · Осталось: ${remaining} из ${r.quantityLimit}`}
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                              <span>
+                                Оформили: {r.uniqueBuyersCount} чел.
+                                {r.quantityLimit !== null && ` · Осталось: ${remaining} из ${r.quantityLimit}`}
+                              </span>
+                              {r.viewerHasOrdered && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-green-500/15 px-2 py-0.5 text-[11px] font-medium text-green-700">
+                                  <Check className="h-3 w-3" />
+                                  Приобретено
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -642,60 +628,17 @@ export function ProjectDetailPage() {
                             {isActivePublished && r.isActive && !soldOut && (
                               <>
                                 {user ? (
-                                  isOrdering ? (
-                                    <form
-                                      onSubmit={(e) => handleOrderReward(e, r.id)}
-                                      className="space-y-2 border-t pt-2"
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        <label className="text-xs">Кол-во:</label>
-                                        <Input
-                                          type="number"
-                                          min={1}
-                                          max={remaining ?? 100}
-                                          value={orderQty}
-                                          onChange={(e) => setOrderQty(Number(e.target.value) || 1)}
-                                          className="h-8 w-20"
-                                        />
-                                        <span className="text-xs font-medium">
-                                          = {formatMoney(Number(r.price) * orderQty)}
-                                        </span>
-                                      </div>
-                                      {orderErr && <p className="text-xs text-destructive">{orderErr}</p>}
-                                      <div className="flex gap-2">
-                                        <Button
-                                          type="submit"
-                                          size="sm"
-                                          className="flex-1"
-                                          disabled={orderRewardMutation.isPending}
-                                        >
-                                          Подтвердить (Демо)
-                                        </Button>
-                                        <Button
-                                          type="button"
-                                          size="sm"
-                                          variant="ghost"
-                                          onClick={() => setOrderingRewardId(null)}
-                                        >
-                                          Отмена
-                                        </Button>
-                                      </div>
-                                    </form>
-                                  ) : (
-                                    <Button
-                                      size="sm"
-                                      variant="secondary"
-                                      className="w-full"
-                                      onClick={() => {
-                                        setOrderingRewardId(r.id);
-                                        setOrderQty(1);
-                                        setOrderErr(null);
-                                        setOrderMsg(null);
-                                      }}
-                                    >
-                                      Выбрать награду
-                                    </Button>
-                                  )
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    className="w-full"
+                                    onClick={() => {
+                                      setOrderMsg(null);
+                                      setSelectedReward(r);
+                                    }}
+                                  >
+                                    Купить
+                                  </Button>
                                 ) : (
                                   <Link to="/login" className="block text-xs text-muted-foreground underline">
                                     Войдите, чтобы заказать награду
@@ -971,14 +914,23 @@ export function ProjectDetailPage() {
         </div>
       </div>
 
-      {showPledgeForm && isActivePublished && (
+      {(showPledgeForm || selectedReward) && isActivePublished && (
         <PledgeModal
           project={project}
+          reward={selectedReward}
           isGuest={!user}
-          onClose={() => setShowPledgeForm(false)}
-          onSuccess={(message) => {
-            setPledgeMsg(message);
+          onClose={() => {
             setShowPledgeForm(false);
+            setSelectedReward(null);
+          }}
+          onSuccess={(message) => {
+            if (selectedReward) {
+              setOrderMsg(message);
+            } else {
+              setPledgeMsg(message);
+            }
+            setShowPledgeForm(false);
+            setSelectedReward(null);
           }}
         />
       )}

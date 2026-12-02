@@ -32,7 +32,7 @@ function defaultDeadlineValue() {
   return d.toISOString().slice(0, 16);
 }
 
-const DEFAULT_DESCRIPTION = '# Справа предпросмотр\n\nА слева - редактор.\n\n- используйте `# ` перед строкой для создания заголовков.\n- вставляйте картинки, используя кнопку справа сверху.\n- управляйте просмотром, используя кнопки панели инструментов.\n- изменяйте высоту редактора, потянув за край справа снизу.';
+const DEFAULT_DESCRIPTION = '# Справа предпросмотр\n\nА слева - редактор.\n\n- используйте `# ` перед строкой для создания заголовков.\n- вставляйте картинки, используя кнопку справа сверху.\n- управляйте предпросмотром, используя кнопки панели инструментов.\n- изменяйте высоту редактора, потянув за край справа снизу.';
 
 export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const { slug } = useParams<{ slug: string }>();
@@ -374,6 +374,7 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
             <Button
               type="button"
               variant="outline"
+              className="bg-card"
               onClick={handleSaveDraft}
               disabled={saveDraftMutation.isPending || createMutation.isPending}
             >
@@ -433,7 +434,14 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
               required
             />
           </div>
+        </CardContent>
+      </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Цель и срок</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="project-goal">
@@ -466,7 +474,17 @@ export function ProjectFormPage({ mode }: { mode: 'create' | 'edit' }) {
               />
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Цель и срок нельзя будет изменить после создания проекта.
+          </p>
+        </CardContent>
+      </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Медиа</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="space-y-2">
             <label className="text-sm font-medium">Обложка проекта</label>
             <div className="flex flex-wrap items-center gap-3">

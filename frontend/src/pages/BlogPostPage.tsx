@@ -62,7 +62,7 @@ export function BlogPostPage() {
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5"
+            className="gap-1.5 bg-card"
             onClick={() => {
               setEditing((v) => !v);
               setEditTitle(post.title);
@@ -144,7 +144,7 @@ export function BlogPostPage() {
               className="gap-1.5"
             >
               <Heart className="h-4 w-4" />
-              Нравится ({post.likesCount})
+              {post.likesCount}
             </Button>
           </div>
         </CardContent>
