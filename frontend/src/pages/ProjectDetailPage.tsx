@@ -20,6 +20,7 @@ import {
   Upload,
   User,
   Users,
+  ImagePlus,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -427,30 +428,9 @@ export function ProjectDetailPage() {
                       onChange={(e) => setRewardTitle(e.target.value)}
                       required
                     />
-                    <Textarea
-                      placeholder="Описание"
-                      value={rewardDesc}
-                      onChange={(e) => setRewardDesc(e.target.value)}
-                    />
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <FormattedNumberInput
-                        min={1}
-                        step={100}
-                        placeholder="Цена (₽)"
-                        value={rewardPrice}
-                        onValueChange={setRewardPrice}
-                      />
-                      <FormattedNumberInput
-                        min={1}
-                        step={1}
-                        placeholder="Лимит (необязательно)"
-                        value={rewardLimit}
-                        onValueChange={setRewardLimit}
-                      />
-                    </div>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1 text-xs hover:bg-accent">
-                      <Upload className="h-3.5 w-3.5" />
-                      {rewardImage ? 'Изображение загружено' : 'Изображение (необяз.)'}
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      {rewardImage ? 'Изображение загружено' : 'Обложка'}
                       <input
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/gif"
@@ -475,6 +455,28 @@ export function ProjectDetailPage() {
                         }}
                       />
                     </label>
+                    <Textarea
+                      placeholder="Описание"
+                      value={rewardDesc}
+                      onChange={(e) => setRewardDesc(e.target.value)}
+                    />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <FormattedNumberInput
+                        min={1}
+                        step={100}
+                        placeholder="Цена (₽)"
+                        value={rewardPrice}
+                        onValueChange={setRewardPrice}
+                      />
+                      <FormattedNumberInput
+                        min={1}
+                        step={1}
+                        placeholder="Лимит (необязательно)"
+                        value={rewardLimit}
+                        onValueChange={setRewardLimit}
+                      />
+                    </div>
+                    
                     {rewardErr && <p className="text-xs text-destructive">{rewardErr}</p>}
                     <Button type="submit" size="sm" disabled={createRewardMutation.isPending}>
                       Создать награду
